@@ -89,7 +89,7 @@ class _Step3AccountCredentialsState
     try {
       await ref.read(authControllerProvider.notifier).register(request);
       if (!mounted) return;
-      context.go(AppRoutes.registerSuccess);
+      context.go(AppRoutes.verifyEmail);
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);

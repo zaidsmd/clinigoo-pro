@@ -53,6 +53,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
       if (!mounted) return;
       context.go(AppRoutes.dashboard);
+    } on EmailNotVerifiedException catch (e) {
+      if (!mounted) return;
+      final targetEmail =
+          e.email.isNotEmpty ? e.email : _emailController.text.trim();
+      ref
+          .read(registrationControllerProvider.notifier)
+          .updateCredentials(email: targetEmail);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.primaryDark,
+        ),
+      );
+      context.go(AppRoutes.verifyEmail);
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);

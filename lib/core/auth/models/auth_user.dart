@@ -12,6 +12,7 @@ class AuthUser {
     this.birthDate,
     this.professionName,
     this.status,
+    this.emailVerified = false,
   });
 
   final String id;
@@ -26,6 +27,7 @@ class AuthUser {
   final DateTime? birthDate;
   final String? professionName;
   final String? status;
+  final bool emailVerified;
 
   String get fullName => '$firstName $lastName'.trim();
   bool get isDraft => status == null || status == 'draft';
@@ -65,6 +67,9 @@ class AuthUser {
               : null),
       professionName: profession?['name']?.toString(),
       status: proProfile?['status']?.toString() ?? 'draft',
+      emailVerified: json['email_verified'] == true ||
+          (json['email_verified_at'] != null &&
+              json['email_verified_at'].toString().isNotEmpty),
     );
   }
 
@@ -81,5 +86,6 @@ class AuthUser {
         'birthDate': birthDate?.toIso8601String(),
         'professionName': professionName,
         'status': status,
+        'emailVerified': emailVerified,
       };
 }

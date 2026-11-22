@@ -16,6 +16,15 @@ class UnauthorizedException extends AppException {
       : super(message, 401);
 }
 
+class EmailNotVerifiedException extends AppException {
+  const EmailNotVerifiedException(
+    String message, {
+    required this.email,
+  }) : super(message, 403);
+
+  final String email;
+}
+
 class ValidationException extends AppException {
   const ValidationException(String message, {this.errors})
       : super(message, 422);

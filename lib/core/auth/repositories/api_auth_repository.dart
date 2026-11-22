@@ -94,6 +94,52 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await _dio.post(
+        ApiConstants.verifyEmail,
+        data: {
+          'email': email,
+          'code': code,
+        },
+      );
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
+  @override
+  Future<void> resendVerificationEmail({required String email}) async {
+    try {
+      await _dio.post(
+        ApiConstants.resendVerification,
+        data: {'email': email},
+      );
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
+  @override
+  Future<bool> checkEmailVerified({required String email}) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.verificationStatus,
+        data: {'email': email},
+      );
+      if (response.data is Map<String, dynamic>) {
+        return response.data['email_verified'] == true;
+      }
+      return false;
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
+  @override
   Future<AuthUser?> me() async {
     try {
       final token = await tokenStorage.getAccessToken();
@@ -138,6 +184,16 @@ class ApiAuthRepository implements AuthRepository {
 
     if (statusCode == 401) {
       return const UnauthorizedException('Identifiants incorrects.');
+    }
+
+    if (statusCode == 403 &&
+        responseData is Map<String, dynamic> &&
+        responseData['code'] == 'EMAIL_NOT_VERIFIED') {
+      return EmailNotVerifiedException(
+        responseData['message']?.toString() ??
+            'Votre adresse email n’est pas encore vérifiée. Un nouveau code vient de vous être envoyé.',
+        email: responseData['email']?.toString() ?? '',
+      );
     }
 
     if (statusCode == 422 && responseData is Map<String, dynamic>) {

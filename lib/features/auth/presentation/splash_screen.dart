@@ -6,9 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
-import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
+import '../../registration/state/registration_controller.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -18,20 +18,45 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
+  bool _navigated = false;
+
   @override
   void initState() {
     super.initState();
     _checkAuth();
   }
 
+  void _routeForAuthenticated(Authenticated authState) {
+    if (_navigated || !mounted) return;
+    _navigated = true;
+
+    if (!authState.user.emailVerified) {
+      final email = authState.user.email;
+      ref
+          .read(registrationControllerProvider.notifier)
+          .updateCredentials(email: email);
+      if (email.isNotEmpty) {
+        ref
+            .read(authControllerProvider.notifier)
+            .resendVerificationEmail(email: email)
+            .catchError((_) {});
+      }
+      context.go(AppRoutes.verifyEmail);
+      return;
+    }
+
+    context.go(AppRoutes.dashboard);
+  }
+
   Future<void> _checkAuth() async {
     await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
+    if (!mounted || _navigated) return;
 
     final authState = ref.read(authControllerProvider);
     if (authState is Authenticated) {
-      context.go(AppRoutes.dashboard);
-    } else {
+      _routeForAuthenticated(authState);
+    } else if (authState is Unauthenticated || authState is AuthError) {
+      _navigated = true;
       context.go(AppRoutes.login);
     }
   }
@@ -40,7 +65,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authControllerProvider, (_, next) {
       if (next is Authenticated) {
-        context.go(AppRoutes.dashboard);
+        _routeForAuthenticated(next);
+      } else if (next is Unauthenticated && !_navigated) {
+        // Wait for minimum splash delay via _checkAuth
       }
     });
 
@@ -50,40 +77,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SvgPicture.asset(
-                  'assets/svg/logo-long.svg',
-                  height: 48,
-                  fit: BoxFit.contain,
-                  placeholderBuilder: (_) => Image.asset(
-                    'assets/images/logo.png',
-                    height: 48,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'PRO',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-              ],
+            SvgPicture.asset(
+              'assets/svg/logo-long.svg',
+              height: 48,
+              fit: BoxFit.contain,
+              placeholderBuilder: (_) => Image.asset(
+                'assets/images/logo.png',
+                height: 48,
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             const SizedBox(

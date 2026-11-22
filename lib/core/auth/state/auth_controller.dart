@@ -75,6 +75,32 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    await _repository.verifyEmail(email: email, code: code);
+    final refreshed = await _repository.me();
+    if (refreshed != null) {
+      state = Authenticated(refreshed);
+    }
+  }
+
+  Future<void> resendVerificationEmail({required String email}) async {
+    await _repository.resendVerificationEmail(email: email);
+  }
+
+  Future<bool> checkEmailVerified({required String email}) async {
+    final verified = await _repository.checkEmailVerified(email: email);
+    if (verified) {
+      final refreshed = await _repository.me();
+      if (refreshed != null) {
+        state = Authenticated(refreshed);
+      }
+    }
+    return verified;
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     state = const Unauthenticated();

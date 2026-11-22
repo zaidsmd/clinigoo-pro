@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dashboard/presentation/professional_dashboard_screen.dart';
+import '../../features/registration/presentation/email_verification_screen.dart';
 import '../../features/registration/presentation/professional_registration_screen.dart';
 import '../../features/registration/presentation/registration_success_screen.dart';
 import 'routes.dart';
@@ -23,6 +24,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.register,
         builder: (context, state) => const ProfessionalRegistrationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        builder: (context, state) => const EmailVerificationScreen(),
       ),
       GoRoute(
         path: AppRoutes.registerSuccess,
