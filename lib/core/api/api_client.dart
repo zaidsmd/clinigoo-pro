@@ -6,7 +6,10 @@ import '../auth/storage/token_storage.dart';
 import 'auth_interceptor.dart';
 
 class ApiClient {
-  ApiClient(TokenStorage tokenStorage) {
+  ApiClient(
+    TokenStorage tokenStorage, {
+    VoidCallback? onUnauthorized,
+  }) {
     _dio = Dio(
       BaseOptions(
         baseUrl: AppConfig.baseUrl,
@@ -19,7 +22,9 @@ class ApiClient {
       ),
     );
 
-    _dio.interceptors.add(AuthInterceptor(tokenStorage));
+    _dio.interceptors.add(
+      AuthInterceptor(tokenStorage, onUnauthorized: onUnauthorized),
+    );
     if (kDebugMode) {
       _dio.interceptors.add(
         LogInterceptor(

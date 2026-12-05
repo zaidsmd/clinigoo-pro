@@ -10,9 +10,14 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) {
   return TokenStorage();
 });
 
-final apiClientProvider = Provider<ApiClient>((ref) {
+final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
   final tokenStorage = ref.watch(tokenStorageProvider);
-  return ApiClient(tokenStorage);
+  return ApiClient(
+    tokenStorage,
+    onUnauthorized: () {
+      ref.read(authControllerProvider.notifier).forceUnauthenticated();
+    },
+  );
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {

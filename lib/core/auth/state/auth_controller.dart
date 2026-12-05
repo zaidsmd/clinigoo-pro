@@ -105,4 +105,10 @@ class AuthController extends StateNotifier<AuthState> {
     await _repository.logout();
     state = const Unauthenticated();
   }
+
+  void forceUnauthenticated() {
+    if (state is! Unauthenticated) {
+      state = const Unauthenticated();
+    }
+  }
 }
