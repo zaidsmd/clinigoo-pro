@@ -14,10 +14,13 @@ import '../../../core/auth/models/auth_user.dart';
 import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../care_requests/presentation/pro_care_requests_screen.dart';
+import '../../care_requests/presentation/pro_home_tab.dart';
+import '../../care_requests/state/pro_care_request_providers.dart';
 import '../domain/document_checklist_item.dart';
 import '../state/dashboard_providers.dart';
 
-class ProfessionalDashboardScreen extends ConsumerWidget {
+class ProfessionalDashboardScreen extends ConsumerStatefulWidget {
   const ProfessionalDashboardScreen({
     super.key,
     this.onLaunchWebLogin,
@@ -26,10 +29,39 @@ class ProfessionalDashboardScreen extends ConsumerWidget {
   final Future<bool> Function(Uri uri)? onLaunchWebLogin;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfessionalDashboardScreen> createState() =>
+      _ProfessionalDashboardScreenState();
+}
+
+class _ProfessionalDashboardScreenState
+    extends ConsumerState<ProfessionalDashboardScreen> {
+  int _selectedTab = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     final user = authState is Authenticated ? authState.user : null;
     final checklistAsync = ref.watch(professionalDocumentChecklistProvider);
+
+    final isValidated = user?.isValidated == true;
+
+    final dossierBody = SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildProfileHeader(user),
+            const SizedBox(height: AppSpacing.lg),
+            _buildVerificationCard(context, user, checklistAsync),
+            const SizedBox(height: AppSpacing.lg),
+            _buildDetailsCard(user),
+            const SizedBox(height: AppSpacing.lg),
+            _buildActionsSection(context, user, checklistAsync),
+          ],
+        ),
+      ),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -45,6 +77,15 @@ class ProfessionalDashboardScreen extends ConsumerWidget {
           ),
         ),
         actions: [
+          if (isValidated)
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: AppColors.primaryDark),
+              tooltip: 'Actualiser',
+              onPressed: () {
+                ref.invalidate(proDashboardProvider);
+                ref.invalidate(proCareRequestsProvider);
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: AppColors.error),
             tooltip: 'Déconnexion',
@@ -52,23 +93,57 @@ class ProfessionalDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildProfileHeader(user),
-              const SizedBox(height: AppSpacing.lg),
-              _buildVerificationCard(context, user, checklistAsync),
-              const SizedBox(height: AppSpacing.lg),
-              _buildDetailsCard(user),
-              const SizedBox(height: AppSpacing.lg),
-              _buildActionsSection(context, user, checklistAsync),
-            ],
-          ),
-        ),
-      ),
+      body: isValidated && user != null
+          ? IndexedStack(
+              index: _selectedTab,
+              children: [
+                ProHomeTab(
+                  user: user,
+                  onOpenCareRequests: () {
+                    ref.invalidate(proCareRequestsProvider);
+                    setState(() => _selectedTab = 1);
+                  },
+                ),
+                const ProCareRequestsScreen(),
+                dossierBody,
+              ],
+            )
+          : dossierBody,
+      bottomNavigationBar: isValidated
+          ? NavigationBar(
+              selectedIndex: _selectedTab,
+              onDestinationSelected: (idx) {
+                if (idx == 0) {
+                  ref.invalidate(proDashboardProvider);
+                } else if (idx == 1) {
+                  ref.invalidate(proCareRequestsProvider);
+                }
+                setState(() => _selectedTab = idx);
+              },
+              backgroundColor: Colors.white,
+              indicatorColor: AppColors.primaryContainer,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon:
+                      Icon(Icons.dashboard_rounded, color: AppColors.primaryDark),
+                  label: 'Tableau de bord',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.medical_services_outlined),
+                  selectedIcon: Icon(Icons.medical_services_rounded,
+                      color: AppColors.primaryDark),
+                  label: 'Demandes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon:
+                      Icon(Icons.person_rounded, color: AppColors.primaryDark),
+                  label: 'Mon profil',
+                ),
+              ],
+            )
+          : null,
     );
   }
 
@@ -679,8 +754,8 @@ class ProfessionalDashboardScreen extends ConsumerWidget {
     final uri = AppConfig.webLoginUri;
     var launched = false;
     try {
-      launched = onLaunchWebLogin != null
-          ? await onLaunchWebLogin!(uri)
+      launched = widget.onLaunchWebLogin != null
+          ? await widget.onLaunchWebLogin!(uri)
           : await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       launched = false;
