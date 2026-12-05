@@ -86,11 +86,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               'assets/svg/logo-long.svg',
               height: 48,
               fit: BoxFit.contain,
-              placeholderBuilder: (_) => Image.asset(
-                'assets/images/logo.png',
-                height: 48,
-                fit: BoxFit.contain,
-              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             const SizedBox(

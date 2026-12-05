@@ -121,11 +121,6 @@ class AuthScaffold extends StatelessWidget {
               'assets/svg/logo-long.svg',
               height: 120,
               fit: BoxFit.contain,
-              placeholderBuilder: (_) => Image.asset(
-                'assets/images/logo.png',
-                height: 38,
-                fit: BoxFit.contain,
-              ),
             ),
           ],
         ),

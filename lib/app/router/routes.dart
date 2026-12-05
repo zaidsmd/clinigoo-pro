@@ -1,6 +1,7 @@
 abstract final class AppRoutes {
   static const String splash = '/';
   static const String login = '/login';
+  static const String registerTerms = '/register/terms';
   static const String register = '/register';
   static const String verifyEmail = '/register/verify-email';
   static const String subscriptionPlans = '/subscription/plans';

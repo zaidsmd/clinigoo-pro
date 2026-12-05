@@ -160,10 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(width: 6),
                 GestureDetector(
-                  onTap: () {
-                    ref.read(registrationControllerProvider.notifier).reset();
-                    context.go(AppRoutes.register);
-                  },
+                  onTap: () => context.push(AppRoutes.registerTerms),
                   child: Text(
                     "S'inscrire",
                     style: AppTextStyles.bodyMedium.copyWith(

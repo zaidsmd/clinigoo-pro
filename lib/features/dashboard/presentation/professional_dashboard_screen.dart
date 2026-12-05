@@ -70,11 +70,6 @@ class _ProfessionalDashboardScreenState
           'assets/svg/logo-long.svg',
           height: 80,
           fit: BoxFit.contain,
-          placeholderBuilder: (_) => Image.asset(
-            'assets/images/logo.png',
-            height: 36,
-            fit: BoxFit.contain,
-          ),
         ),
         actions: [
           if (isValidated)

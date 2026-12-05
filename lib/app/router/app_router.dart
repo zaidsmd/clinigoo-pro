@@ -11,6 +11,7 @@ import '../../features/dashboard/presentation/professional_dashboard_screen.dart
 import '../../features/registration/presentation/email_verification_screen.dart';
 import '../../features/registration/presentation/professional_registration_screen.dart';
 import '../../features/registration/presentation/registration_success_screen.dart';
+import '../../features/registration/presentation/terms_acceptance_screen.dart';
 import '../../features/subscription/presentation/subscription_plans_screen.dart';
 import 'routes.dart';
 
@@ -35,6 +36,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       const publicRoutes = {
         AppRoutes.splash,
         AppRoutes.login,
+        AppRoutes.registerTerms,
         AppRoutes.register,
         AppRoutes.verifyEmail,
       };
@@ -83,6 +85,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.registerTerms,
+        builder: (context, state) => const TermsAcceptanceScreen(),
       ),
       GoRoute(
         path: AppRoutes.register,
