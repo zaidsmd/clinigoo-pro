@@ -13,6 +13,9 @@ class AuthUser {
     this.professionName,
     this.status,
     this.emailVerified = false,
+    this.subscriptionPlanId,
+    this.subscriptionPlanName,
+    this.subscriptionDuration,
   });
 
   final String id;
@@ -28,6 +31,11 @@ class AuthUser {
   final String? professionName;
   final String? status;
   final bool emailVerified;
+  final int? subscriptionPlanId;
+  final String? subscriptionPlanName;
+  final String? subscriptionDuration;
+
+  bool get hasSubscription => subscriptionPlanId != null;
 
   String get fullName => '$firstName $lastName'.trim();
   bool get isDraft => status == null || status == 'draft';
@@ -70,6 +78,13 @@ class AuthUser {
       emailVerified: json['email_verified'] == true ||
           (json['email_verified_at'] != null &&
               json['email_verified_at'].toString().isNotEmpty),
+      subscriptionPlanId: int.tryParse(
+        proProfile?['subscription_plan_id']?.toString() ?? '',
+      ),
+      subscriptionPlanName:
+          (proProfile?['subscription_plan'] as Map<String, dynamic>?)?['name']
+              ?.toString(),
+      subscriptionDuration: proProfile?['subscription_duration']?.toString(),
     );
   }
 

@@ -3,6 +3,9 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String verifyEmail = '/register/verify-email';
+  static const String subscriptionPlans = '/subscription/plans';
   static const String registerSuccess = '/register/success';
   static const String dashboard = '/dashboard';
+  static const String careRequestDetail = '/care-requests/:id';
+  static String careRequestDetailOf(int id) => '/care-requests/$id';
 }

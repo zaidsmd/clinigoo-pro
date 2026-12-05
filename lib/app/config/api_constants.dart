@@ -22,4 +22,8 @@ abstract final class ApiConstants {
   static const String verifyEmail = '/api/professional/verify-email';
   static const String resendVerification = '/api/professional/resend-verification';
   static const String verificationStatus = '/api/professional/verification-status';
+  static const String subscriptionPlans = '/api/subscription-plans';
+  static const String professionalSubscribe = '/api/professional/subscribe';
+  static const String professionalDashboard = '/api/professional/dashboard';
+  static const String professionalCareRequests = '/api/professional/care-requests';
 }

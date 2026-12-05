@@ -45,6 +45,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       return;
     }
 
+    if (authState.user.isValidated && !authState.user.hasSubscription) {
+      context.go(AppRoutes.subscriptionPlans);
+      return;
+    }
+
     context.go(AppRoutes.dashboard);
   }
 

@@ -7,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/validators.dart';
@@ -52,7 +53,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             _passwordController.text,
           );
       if (!mounted) return;
-      context.go(AppRoutes.dashboard);
+      final authState = ref.read(authControllerProvider);
+      if (authState is Authenticated &&
+          authState.user.isValidated &&
+          !authState.user.hasSubscription) {
+        context.go(AppRoutes.subscriptionPlans);
+      } else {
+        context.go(AppRoutes.dashboard);
+      }
     } on EmailNotVerifiedException catch (e) {
       if (!mounted) return;
       final targetEmail =
