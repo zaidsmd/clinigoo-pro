@@ -7,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/app_button.dart';
@@ -87,11 +88,58 @@ class _SubscriptionPlansScreenState
   @override
   Widget build(BuildContext context) {
     final plansAsync = ref.watch(subscriptionPlansProvider);
+    final authState = ref.watch(authControllerProvider);
+    final user = authState is Authenticated ? authState.user : null;
+    final canGoBack = user?.hasActiveSubscription == true;
+    final subStatus = user?.subscriptionStatus;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: plansAsync.when(
+    return PopScope(
+      canPop: canGoBack,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          automaticallyImplyLeading: false,
+          leading: canGoBack
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(AppRoutes.dashboard),
+                )
+              : null,
+          title: const Text(
+            'Plans d\'abonnement',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Actualiser',
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: AppColors.primaryDark,
+              ),
+              onPressed: () async {
+                ref.invalidate(subscriptionPlansProvider);
+                await ref
+                    .read(authControllerProvider.notifier)
+                    .checkAuthStatus();
+              },
+            ),
+            IconButton(
+              tooltip: 'Déconnexion',
+              icon: const Icon(Icons.logout_rounded, color: AppColors.error),
+              onPressed: () async {
+                await ref.read(authControllerProvider.notifier).logout();
+                if (context.mounted) context.go(AppRoutes.login);
+              },
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: plansAsync.when(
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
@@ -134,15 +182,30 @@ class _SubscriptionPlansScreenState
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    const Icon(
+                      Icons.workspace_premium_outlined,
+                      size: 56,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
                       'Aucun plan disponible pour le moment.',
                       style: AppTextStyles.h3,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Un abonnement actif est requis pour accéder à votre espace professionnel. Veuillez réessayer ou contacter le support.',
+                      style: AppTextStyles.bodySmall
+                          .copyWith(color: AppColors.textSecondary),
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     AppButton(
-                      label: 'Continuer vers le tableau de bord',
-                      onPressed: () => context.go(AppRoutes.dashboard),
+                      label: 'Actualiser les plans',
+                      icon: Icons.refresh_rounded,
+                      onPressed: () =>
+                          ref.invalidate(subscriptionPlansProvider),
                     ),
                   ],
                 ),
@@ -182,6 +245,45 @@ class _SubscriptionPlansScreenState
                         AppSpacing.xl,
                       ),
                       children: [
+                        if (subStatus == 'expired' ||
+                            subStatus == 'suspended' ||
+                            subStatus == 'cancelled') ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.warningContainer,
+                              borderRadius: AppRadius.md,
+                              border: Border.all(
+                                color: AppColors.warning.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: AppColors.onWarningContainer,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    subStatus == 'expired'
+                                        ? 'Votre abonnement a expiré. Choisissez un plan ci-dessous pour réactiver immédiatement votre accès.'
+                                        : subStatus == 'suspended'
+                                            ? 'Votre abonnement est suspendu. Choisissez un plan ou contactez l\'administration pour réactiver votre accès.'
+                                            : 'Votre abonnement a été annulé. Choisissez un plan ci-dessous pour continuer à utiliser Clinigoo Pro.',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.onWarningContainer,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         // Header badge
                         Center(
                           child: Container(
@@ -377,6 +479,7 @@ class _SubscriptionPlansScreenState
           },
         ),
       ),
+    ),
     );
   }
 }

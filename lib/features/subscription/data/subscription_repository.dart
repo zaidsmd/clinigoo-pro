@@ -11,9 +11,13 @@ class SubscriptionRepository {
 
   final Dio _dio;
 
-  Future<List<SubscriptionPlan>> fetchPlans() async {
+  Future<List<SubscriptionPlan>> fetchPlans({int? professionId}) async {
     try {
-      final response = await _dio.get(ApiConstants.subscriptionPlans);
+      final response = await _dio.get(
+        ApiConstants.subscriptionPlans,
+        queryParameters:
+            professionId != null ? {'profession_id': professionId} : null,
+      );
       final raw = response.data;
       final list = raw is List
           ? raw

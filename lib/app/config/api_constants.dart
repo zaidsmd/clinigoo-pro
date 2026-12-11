@@ -1,9 +1,9 @@
 abstract final class ApiConstants {
   /// Base API URL. Configured via `.env` (`API_BASE_URL`) or `--dart-define=API_BASE_URL=...`
-  static const String defaultBaseUrl = 'http://127.0.0.1:8000';
+  static const String defaultBaseUrl = 'https://clinigoo-back.smadizaid.com/';
 
   /// Base Web URL. Configured via `.env` (`WEB_BASE_URL`) or `--dart-define=WEB_BASE_URL=...`
-  static const String defaultWebBaseUrl = 'http://127.0.0.1:300';
+  static const String defaultWebBaseUrl = 'https://clinigoo-web.smadizaid.com';
 
   /// Web login page path where professionals authenticate to upload documents.
   static const String webLoginPath = '/login';
@@ -26,4 +26,5 @@ abstract final class ApiConstants {
   static const String professionalSubscribe = '/api/professional/subscribe';
   static const String professionalDashboard = '/api/professional/dashboard';
   static const String professionalCareRequests = '/api/professional/care-requests';
+  static const String professionalVisits = '/api/professional/visits';
 }

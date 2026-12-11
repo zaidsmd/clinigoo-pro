@@ -10,12 +10,16 @@ class AuthUser {
     this.cinNumber,
     this.city,
     this.birthDate,
+    this.professionId,
     this.professionName,
     this.status,
     this.emailVerified = false,
     this.subscriptionPlanId,
     this.subscriptionPlanName,
     this.subscriptionDuration,
+    this.subscriptionStatus,
+    this.subscriptionExpiresAt,
+    this.hasActiveSubscription = false,
   });
 
   final String id;
@@ -28,14 +32,18 @@ class AuthUser {
   final String? cinNumber;
   final String? city;
   final DateTime? birthDate;
+  final int? professionId;
   final String? professionName;
   final String? status;
   final bool emailVerified;
   final int? subscriptionPlanId;
   final String? subscriptionPlanName;
   final String? subscriptionDuration;
+  final String? subscriptionStatus;
+  final DateTime? subscriptionExpiresAt;
+  final bool hasActiveSubscription;
 
-  bool get hasSubscription => subscriptionPlanId != null;
+  bool get hasSubscription => hasActiveSubscription;
 
   String get fullName => '$firstName $lastName'.trim();
   bool get isDraft => status == null || status == 'draft';
@@ -73,6 +81,11 @@ class AuthUser {
           : (proProfile?['birthday'] != null
               ? DateTime.tryParse(proProfile!['birthday'].toString())
               : null),
+      professionId: int.tryParse(
+        proProfile?['profession_id']?.toString() ??
+            profession?['id']?.toString() ??
+            '',
+      ),
       professionName: profession?['name']?.toString(),
       status: proProfile?['status']?.toString() ?? 'draft',
       emailVerified: json['email_verified'] == true ||
@@ -85,6 +98,13 @@ class AuthUser {
           (proProfile?['subscription_plan'] as Map<String, dynamic>?)?['name']
               ?.toString(),
       subscriptionDuration: proProfile?['subscription_duration']?.toString(),
+      subscriptionStatus: proProfile?['subscription_status']?.toString(),
+      subscriptionExpiresAt: proProfile?['subscription_expires_at'] != null
+          ? DateTime.tryParse(
+              proProfile!['subscription_expires_at'].toString(),
+            )
+          : null,
+      hasActiveSubscription: proProfile?['has_active_subscription'] == true,
     );
   }
 

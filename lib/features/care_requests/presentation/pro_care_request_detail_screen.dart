@@ -10,6 +10,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../visits/state/pro_visit_providers.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
 
@@ -35,8 +36,9 @@ class _ProCareRequestDetailScreenState
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Accepter cette demande ?'),
         content: Text(
-          'Vous allez accepter « ${request.serviceName} » pour ${request.basePrice.round()} MAD '
-          'le ${request.date ?? "date convenue"}${request.time != null ? " à ${request.time}" : ""}.',
+          'Votre acceptation au tarif de ${request.basePrice.round()} MAD '
+          'le ${request.date ?? "date convenue"}${request.time != null ? " à ${request.time}" : ""} '
+          'sera envoyée au patient pour confirmation.',
         ),
         actions: [
           TextButton(
@@ -65,11 +67,13 @@ class _ProCareRequestDetailScreenState
           .read(proCareRequestRepositoryProvider)
           .acceptCareRequest(request.id);
       ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+      ref.invalidate(proCareRequestsProvider);
       ref.invalidate(proDashboardProvider);
+      ref.invalidate(proVisitsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Demande acceptée et programmée !'),
+          content: Text('Votre acceptation a été envoyée au patient pour confirmation !'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -370,7 +374,9 @@ class _ProCareRequestDetailScreenState
             message: messageController.text.trim(),
           );
       ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+      ref.invalidate(proCareRequestsProvider);
       ref.invalidate(proDashboardProvider);
+      ref.invalidate(proVisitsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

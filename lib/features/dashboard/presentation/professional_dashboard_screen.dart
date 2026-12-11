@@ -17,6 +17,8 @@ import '../../../core/utils/date_time_utils.dart';
 import '../../care_requests/presentation/pro_care_requests_screen.dart';
 import '../../care_requests/presentation/pro_home_tab.dart';
 import '../../care_requests/state/pro_care_request_providers.dart';
+import '../../visits/presentation/pro_visits_screen.dart';
+import '../../visits/state/pro_visit_providers.dart';
 import '../domain/document_checklist_item.dart';
 import '../state/dashboard_providers.dart';
 
@@ -54,6 +56,10 @@ class _ProfessionalDashboardScreenState
             _buildProfileHeader(user),
             const SizedBox(height: AppSpacing.lg),
             _buildVerificationCard(context, user, checklistAsync),
+            if (user?.isValidated == true) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _buildSubscriptionCard(context, user),
+            ],
             const SizedBox(height: AppSpacing.lg),
             _buildDetailsCard(user),
             const SizedBox(height: AppSpacing.lg),
@@ -79,6 +85,7 @@ class _ProfessionalDashboardScreenState
               onPressed: () {
                 ref.invalidate(proDashboardProvider);
                 ref.invalidate(proCareRequestsProvider);
+                ref.invalidate(proVisitsProvider);
               },
             ),
           IconButton(
@@ -100,6 +107,7 @@ class _ProfessionalDashboardScreenState
                   },
                 ),
                 const ProCareRequestsScreen(),
+                const ProVisitsScreen(),
                 dossierBody,
               ],
             )
@@ -112,6 +120,8 @@ class _ProfessionalDashboardScreenState
                   ref.invalidate(proDashboardProvider);
                 } else if (idx == 1) {
                   ref.invalidate(proCareRequestsProvider);
+                } else if (idx == 2) {
+                  ref.invalidate(proVisitsProvider);
                 }
                 setState(() => _selectedTab = idx);
               },
@@ -129,6 +139,12 @@ class _ProfessionalDashboardScreenState
                   selectedIcon: Icon(Icons.medical_services_rounded,
                       color: AppColors.primaryDark),
                   label: 'Demandes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.event_note_outlined),
+                  selectedIcon:
+                      Icon(Icons.event_note_rounded, color: AppColors.primaryDark),
+                  label: 'Visites',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline_rounded),
@@ -200,6 +216,127 @@ class _ProfessionalDashboardScreenState
                   ),
                 ],
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionCard(BuildContext context, AuthUser? user) {
+    final planName = user?.subscriptionPlanName ?? 'Aucun abonnement';
+    final isActive = user?.hasActiveSubscription == true;
+    final durationLabel = switch (user?.subscriptionDuration) {
+      '3_months' => '3 mois',
+      'year' => '1 an',
+      'month' => '1 mois',
+      _ => null,
+    };
+    final expiresAt = user?.subscriptionExpiresAt;
+    final expiryText = expiresAt != null
+        ? '${expiresAt.day.toString().padLeft(2, '0')}/${expiresAt.month.toString().padLeft(2, '0')}/${expiresAt.year}'
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: AppRadius.md,
+        border: Border.all(
+          color: isActive
+              ? AppColors.primary.withValues(alpha: 0.35)
+              : AppColors.warning.withValues(alpha: 0.5),
+        ),
+        boxShadow: AppShadows.soft,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: AppColors.primaryDark,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mon abonnement',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      durationLabel != null
+                          ? '$planName • $durationLabel'
+                          : planName,
+                      style: AppTextStyles.h4.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? AppColors.successContainer
+                      : AppColors.warningContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  isActive ? 'Actif' : 'Inactif',
+                  style: TextStyle(
+                    color: isActive
+                        ? AppColors.onSuccessContainer
+                        : AppColors.onWarningContainer,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (expiryText != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Valable jusqu\'au $expiryText',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push(AppRoutes.subscriptionPlans),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primaryDark,
+                side: const BorderSide(color: AppColors.primary),
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+              ),
+              icon: const Icon(Icons.autorenew_rounded, size: 18),
+              label: Text(
+                isActive ? 'Changer ou renouveler' : 'Activer un abonnement',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],

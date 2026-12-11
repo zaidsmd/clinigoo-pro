@@ -29,6 +29,24 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {}
+
+  @override
+  Future<bool> checkEmailVerified({required String email}) {
+    // TODO: implement checkEmailVerified
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> resendVerificationEmail({required String email}) {
+    // TODO: implement resendVerificationEmail
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> verifyEmail({required String email, required String code}) {
+    // TODO: implement verifyEmail
+    throw UnimplementedError();
+  }
 }
 
 AuthUser _makeUser({required String status}) {
