@@ -1,6 +1,6 @@
 name: clinigoo_pro
 description: "Clinigoo Pro - Healthcare Professional Platform for Clinigoo"
-publish_to: 'none'
+publish_to: "none"
 
 version: 1.0.0+1
 
@@ -22,6 +22,7 @@ dependencies:
   intl: ^0.20.2
   url_launcher: ^6.3.3
   flutter_dotenv: ^6.0.2
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

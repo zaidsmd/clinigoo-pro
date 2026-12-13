@@ -29,6 +29,13 @@ class _ProCareRequestDetailScreenState
   bool _accepting = false;
   bool _sendingOffer = false;
 
+  Future<void> _refresh() async {
+    ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+    await ref
+        .read(proCareRequestDetailProvider(widget.careRequestId).future)
+        .then((_) {}, onError: (_) {});
+  }
+
   Future<void> _acceptBaseRequest(ProCareRequest request) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -73,7 +80,9 @@ class _ProCareRequestDetailScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Votre acceptation a été envoyée au patient pour confirmation !'),
+          content: Text(
+            'Votre acceptation a été envoyée au patient pour confirmation !',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -90,7 +99,8 @@ class _ProCareRequestDetailScreenState
   Future<void> _openMakeOfferSheet(ProCareRequest request) async {
     final basePrice = request.basePrice;
     final priceController = TextEditingController(
-      text: request.myLatestOffer?.proposedPrice.round().toString() ??
+      text:
+          request.myLatestOffer?.proposedPrice.round().toString() ??
           basePrice.round().toString(),
     );
     final messageController = TextEditingController();
@@ -136,8 +146,9 @@ class _ProCareRequestDetailScreenState
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer
-                                .withValues(alpha: 0.6),
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: 0.6,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -155,13 +166,15 @@ class _ProCareRequestDetailScreenState
                                 request.myLatestOffer?.isRefused == true
                                     ? 'Faire une nouvelle offre'
                                     : 'Proposer une offre',
-                                style: AppTextStyles.h3
-                                    .copyWith(fontWeight: FontWeight.w800),
+                                style: AppTextStyles.h3.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                               Text(
                                 'Tarif initial : ${basePrice.round()} MAD',
-                                style: AppTextStyles.bodySmall
-                                    .copyWith(color: AppColors.textSecondary),
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ],
                           ),
@@ -173,16 +186,19 @@ class _ProCareRequestDetailScreenState
                     // Proposed Price + quick adjustment chips
                     Text(
                       'Tarif proposé (MAD)',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: priceController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      style: AppTextStyles.h3
-                          .copyWith(fontWeight: FontWeight.w800),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: AppTextStyles.h3.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                       decoration: InputDecoration(
                         hintText: '${basePrice.round()}',
                         suffixText: 'MAD',
@@ -190,13 +206,15 @@ class _ProCareRequestDetailScreenState
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -227,8 +245,8 @@ class _ProCareRequestDetailScreenState
                                   .withValues(alpha: 0.45),
                               side: BorderSide.none,
                               onPressed: () {
-                                final adjusted =
-                                    (basePrice * (1 + pct / 100)).round();
+                                final adjusted = (basePrice * (1 + pct / 100))
+                                    .round();
                                 setSheetState(() {
                                   priceController.text = '$adjusted';
                                 });
@@ -242,8 +260,9 @@ class _ProCareRequestDetailScreenState
                     // Date & Time pickers
                     Text(
                       'Créneau proposé',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -267,14 +286,22 @@ class _ProCareRequestDetailScreenState
                                 lastDate: now.add(const Duration(days: 365)),
                               );
                               if (picked != null) {
-                                final y = picked.year.toString().padLeft(4, '0');
-                                final m = picked.month.toString().padLeft(2, '0');
+                                final y = picked.year.toString().padLeft(
+                                  4,
+                                  '0',
+                                );
+                                final m = picked.month.toString().padLeft(
+                                  2,
+                                  '0',
+                                );
                                 final d = picked.day.toString().padLeft(2, '0');
                                 setSheetState(() => chosenDate = '$y-$m-$d');
                               }
                             },
-                            icon: const Icon(Icons.calendar_today_rounded,
-                                size: 16),
+                            icon: const Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                            ),
                             label: Text(chosenDate ?? 'Date'),
                           ),
                         ),
@@ -293,15 +320,21 @@ class _ProCareRequestDetailScreenState
                                 initialTime: TimeOfDay.now(),
                               );
                               if (picked != null) {
-                                final hh =
-                                    picked.hour.toString().padLeft(2, '0');
-                                final mm =
-                                    picked.minute.toString().padLeft(2, '0');
+                                final hh = picked.hour.toString().padLeft(
+                                  2,
+                                  '0',
+                                );
+                                final mm = picked.minute.toString().padLeft(
+                                  2,
+                                  '0',
+                                );
                                 setSheetState(() => chosenTime = '$hh:$mm');
                               }
                             },
-                            icon: const Icon(Icons.access_time_rounded,
-                                size: 16),
+                            icon: const Icon(
+                              Icons.access_time_rounded,
+                              size: 16,
+                            ),
                             label: Text(chosenTime ?? 'Heure'),
                           ),
                         ),
@@ -312,27 +345,29 @@ class _ProCareRequestDetailScreenState
                     // Message
                     Text(
                       'Message pour le patient (optionnel)',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: messageController,
                       maxLines: 3,
                       decoration: InputDecoration(
-                        hintText:
-                            'Ex: Disponible à ce créneau avec tout le matériel requis.',
+                        hintText: 'Ex: Disponible à ce créneau avec tout le matériel requis.',
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                       ),
                     ),
@@ -366,7 +401,9 @@ class _ProCareRequestDetailScreenState
 
     setState(() => _sendingOffer = true);
     try {
-      await ref.read(proCareRequestRepositoryProvider).makeOffer(
+      await ref
+          .read(proCareRequestRepositoryProvider)
+          .makeOffer(
             careRequestId: request.id,
             proposedPrice: parsedPrice,
             proposedDate: chosenDate,
@@ -426,9 +463,10 @@ class _ProCareRequestDetailScreenState
   }
 
   Future<void> _openInMaps(ProCareRequest req) async {
-    final fullAddress = [req.addressLine, req.city]
-        .where((e) => e != null && e.trim().isNotEmpty)
-        .join(', ');
+    final fullAddress = [
+      req.addressLine,
+      req.city,
+    ].where((e) => e != null && e.trim().isNotEmpty).join(', ');
 
     final Uri uri;
     if (req.latitude != null && req.longitude != null) {
@@ -481,7 +519,10 @@ class _ProCareRequestDetailScreenState
                 IconButton(
                   tooltip: 'Ouvrir dans le navigateur',
                   onPressed: () => _openExternalUrl(doc.url),
-                  icon: const Icon(Icons.open_in_new_rounded, color: Colors.white),
+                  icon: const Icon(
+                    Icons.open_in_new_rounded,
+                    color: Colors.white,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Fermer',
@@ -519,8 +560,11 @@ class _ProCareRequestDetailScreenState
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.broken_image_outlined,
-                                color: Colors.white70, size: 42),
+                            Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white70,
+                              size: 42,
+                            ),
                             SizedBox(height: 8),
                             Text(
                               'Aperçu indisponible',
@@ -542,8 +586,9 @@ class _ProCareRequestDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final detailAsync =
-        ref.watch(proCareRequestDetailProvider(widget.careRequestId));
+    final detailAsync = ref.watch(
+      proCareRequestDetailProvider(widget.careRequestId),
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F9FB),
@@ -559,35 +604,34 @@ class _ProCareRequestDetailScreenState
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.pop(),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Actualiser',
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primaryDark),
-            onPressed: () {
-              ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: detailAsync.when(
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
-          error: (err, _) => Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+          error: (err, _) => RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: AppColors.errorLight,
-                    shape: BoxShape.circle,
+                const SizedBox(height: 80),
+                Center(
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: AppColors.errorLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.info_outline_rounded,
+                      size: 36,
+                      color: AppColors.errorDark,
+                    ),
                   ),
-                  child: const Icon(Icons.info_outline_rounded,
-                      size: 36, color: AppColors.errorDark),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -596,10 +640,7 @@ class _ProCareRequestDetailScreenState
                   style: AppTextStyles.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                AppButton(
-                  label: 'Retour',
-                  onPressed: () => context.pop(),
-                ),
+                AppButton(label: 'Retour', onPressed: () => context.pop()),
               ],
             ),
           ),
@@ -617,17 +658,7 @@ class _ProCareRequestDetailScreenState
                 Expanded(
                   child: RefreshIndicator(
                     color: AppColors.primary,
-                    onRefresh: () async {
-                      ref.invalidate(
-                        proCareRequestDetailProvider(widget.careRequestId),
-                      );
-                      await ref
-                          .read(
-                            proCareRequestDetailProvider(widget.careRequestId)
-                                .future,
-                          )
-                          .then((_) {}, onError: (_) {});
-                    },
+                    onRefresh: _refresh,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(
@@ -650,7 +681,8 @@ class _ProCareRequestDetailScreenState
                         // 3. Bénéficiaire Card (Name, Age, Sexe, Relationship, Medical info)
                         _BeneficiaryCard(
                           req: req,
-                          onCallPhone: req.patientPhone != null &&
+                          onCallPhone:
+                              req.patientPhone != null &&
                                   req.patientPhone!.isNotEmpty
                               ? () => _callPhone(req.patientPhone!)
                               : null,
@@ -753,8 +785,8 @@ class _ProCareRequestDetailScreenState
                         // 6. Schedule & Address Card
                         _ScheduleAndLocationCard(
                           req: req,
-                          onOpenMaps: (req.latitude != null &&
-                                      req.longitude != null) ||
+                          onOpenMaps:
+                              (req.latitude != null && req.longitude != null) ||
                                   (req.addressLine != null &&
                                       req.addressLine!.trim().isNotEmpty) ||
                                   (req.city != null &&
@@ -982,8 +1014,11 @@ class _HeroCareRequestCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.timer_outlined,
-                                size: 13, color: Colors.white),
+                            const Icon(
+                              Icons.timer_outlined,
+                              size: 13,
+                              color: Colors.white,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               '${req.serviceDurationMinutes} min',
@@ -1063,10 +1098,7 @@ class _HeroMetaPill extends StatelessWidget {
 }
 
 class _BeneficiaryCard extends StatelessWidget {
-  const _BeneficiaryCard({
-    required this.req,
-    this.onCallPhone,
-  });
+  const _BeneficiaryCard({required this.req, this.onCallPhone});
 
   final ProCareRequest req;
   final VoidCallback? onCallPhone;
@@ -1084,7 +1116,11 @@ class _BeneficiaryCard extends StatelessWidget {
     final g = (raw ?? '').trim().toLowerCase();
     return switch (g) {
       'male' || 'm' || 'homme' || 'masculin' => Icons.male_rounded,
-      'female' || 'f' || 'femme' || 'féminin' || 'feminin' => Icons.female_rounded,
+      'female' ||
+      'f' ||
+      'femme' ||
+      'féminin' ||
+      'feminin' => Icons.female_rounded,
       _ => Icons.wc_rounded,
     };
   }
@@ -1093,7 +1129,11 @@ class _BeneficiaryCard extends StatelessWidget {
     final g = (raw ?? '').trim().toLowerCase();
     return switch (g) {
       'male' || 'm' || 'homme' || 'masculin' => const Color(0xFF0369A1),
-      'female' || 'f' || 'femme' || 'féminin' || 'feminin' => const Color(0xFFBE185D),
+      'female' ||
+      'f' ||
+      'femme' ||
+      'féminin' ||
+      'feminin' => const Color(0xFFBE185D),
       _ => AppColors.textSecondary,
     };
   }
@@ -1102,7 +1142,11 @@ class _BeneficiaryCard extends StatelessWidget {
     final g = (raw ?? '').trim().toLowerCase();
     return switch (g) {
       'male' || 'm' || 'homme' || 'masculin' => const Color(0xFFE0F2FE),
-      'female' || 'f' || 'femme' || 'féminin' || 'feminin' => const Color(0xFFFCE7F3),
+      'female' ||
+      'f' ||
+      'femme' ||
+      'féminin' ||
+      'feminin' => const Color(0xFFFCE7F3),
       _ => const Color(0xFFF1F5F9),
     };
   }
@@ -1121,7 +1165,11 @@ class _BeneficiaryCard extends StatelessWidget {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'P';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -1130,7 +1178,9 @@ class _BeneficiaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final genderLabel = _formatGender(req.patientGender);
-    final ageLabel = req.patientAge != null ? '${req.patientAge} ans' : 'Non renseigné';
+    final ageLabel = req.patientAge != null
+        ? '${req.patientAge} ans'
+        : 'Non renseigné';
 
     return _InfoSection(
       title: 'Bénéficiaire du soin',
@@ -1273,7 +1323,8 @@ class _BeneficiaryCard extends StatelessWidget {
                   color: _genderBg(req.patientGender),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _genderColor(req.patientGender).withValues(alpha: 0.22),
+                    color: _genderColor(req.patientGender)
+                        .withValues(alpha: 0.22),
                   ),
                 ),
                 child: Row(
@@ -1366,16 +1417,15 @@ class _BeneficiaryCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        [
-                          req.patientConditions?.trim(),
-                          req.patientMedicalNotes?.trim(),
-                        ].where((s) => s != null && s.isNotEmpty).join('\n'),
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: const Color(0xFF881337),
-                          height: 1.45,
+                      if (req.patientConditions?.trim() case final conditions?
+                          when conditions.isNotEmpty)
+                        Text(
+                          conditions,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: const Color(0xFF881337),
+                            height: 1.45,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -1462,9 +1512,8 @@ class _DocumentsSection extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: InkWell(
-                  onTap: () => doc.isImage
-                      ? onTapImage(doc)
-                      : onOpenDocument(doc),
+                  onTap: () =>
+                      doc.isImage ? onTapImage(doc) : onOpenDocument(doc),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding: const EdgeInsets.all(10),
@@ -1574,19 +1623,17 @@ class _DocumentsSection extends StatelessWidget {
 }
 
 class _ScheduleAndLocationCard extends StatelessWidget {
-  const _ScheduleAndLocationCard({
-    required this.req,
-    this.onOpenMaps,
-  });
+  const _ScheduleAndLocationCard({required this.req, this.onOpenMaps});
 
   final ProCareRequest req;
   final VoidCallback? onOpenMaps;
 
   @override
   Widget build(BuildContext context) {
-    final fullAddress = [req.addressLine, req.city]
-        .where((e) => e != null && e.trim().isNotEmpty)
-        .join(', ');
+    final fullAddress = [
+      req.addressLine,
+      req.city,
+    ].where((e) => e != null && e.trim().isNotEmpty).join(', ');
 
     return _InfoSection(
       title: 'Date, heure & adresse',
@@ -1609,8 +1656,11 @@ class _ScheduleAndLocationCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.calendar_today_rounded,
-                            size: 14, color: AppColors.primaryDark),
+                        const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 14,
+                          color: AppColors.primaryDark,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Date',
@@ -1645,8 +1695,11 @@ class _ScheduleAndLocationCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.schedule_rounded,
-                            size: 14, color: AppColors.primaryDark),
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: AppColors.primaryDark,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Heure',
@@ -1710,7 +1763,9 @@ class _ScheduleAndLocationCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      fullAddress.isNotEmpty ? fullAddress : 'Adresse non renseignée',
+                      fullAddress.isNotEmpty
+                          ? fullAddress
+                          : 'Adresse non renseignée',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w700,
@@ -1840,7 +1895,8 @@ class _InfoSection extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: accentBg ??
+                  color:
+                      accentBg ??
                       AppColors.primaryContainer.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1888,15 +1944,17 @@ class _InfoRow extends StatelessWidget {
             width: 86,
             child: Text(
               label,
-              style: AppTextStyles.bodySmall
-                  .copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           Expanded(
             child: Text(
               value.isEmpty ? '—' : value,
-              style: AppTextStyles.bodySmall
-                  .copyWith(fontWeight: FontWeight.w700),
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1918,34 +1976,34 @@ class _OfferStatusCard extends StatelessWidget {
       Color fg,
       IconData icon,
       String title,
-      String subtitle
+      String subtitle,
     ) = switch (offer.status) {
       'accepted' => (
-          AppColors.successContainer,
-          AppColors.success,
-          AppColors.success,
-          Icons.verified_rounded,
-          'Votre offre a été acceptée',
-          'Tarif convenu : ${offer.proposedPrice.round()} MAD',
-        ),
+        AppColors.successContainer,
+        AppColors.success,
+        AppColors.success,
+        Icons.verified_rounded,
+        'Votre offre a été acceptée',
+        'Tarif convenu : ${offer.proposedPrice.round()} MAD',
+      ),
       'refused' => (
-          const Color(0xFFFEF2F2),
-          const Color(0xFFFCA5A5),
-          const Color(0xFFB91C1C),
-          Icons.cancel_rounded,
-          'Votre offre précédente a été refusée',
-          '${offer.refusalReason != null && offer.refusalReason!.isNotEmpty ? "Motif : ${offer.refusalReason}. " : ""}Vous pouvez faire une nouvelle offre ou accepter la demande initiale.',
-        ),
+        const Color(0xFFFEF2F2),
+        const Color(0xFFFCA5A5),
+        const Color(0xFFB91C1C),
+        Icons.cancel_rounded,
+        'Votre offre précédente a été refusée',
+        '${offer.refusalReason != null && offer.refusalReason!.isNotEmpty ? "Motif : ${offer.refusalReason}. " : ""}Vous pouvez faire une nouvelle offre ou accepter la demande initiale.',
+      ),
       _ => (
-          const Color(0xFFEFF6FF),
-          const Color(0xFF93C5FD),
-          const Color(0xFF1D4ED8),
-          Icons.hourglass_top_rounded,
-          'Offre en attente de réponse du patient',
-          'Tarif proposé : ${offer.proposedPrice.round()} MAD'
-              '${offer.proposedDate != null ? " • ${offer.proposedDate}" : ""}'
-              '${offer.proposedTime != null ? " à ${offer.proposedTime}" : ""}',
-        ),
+        const Color(0xFFEFF6FF),
+        const Color(0xFF93C5FD),
+        const Color(0xFF1D4ED8),
+        Icons.hourglass_top_rounded,
+        'Offre en attente de réponse du patient',
+        'Tarif proposé : ${offer.proposedPrice.round()} MAD'
+            '${offer.proposedDate != null ? " • ${offer.proposedDate}" : ""}'
+            '${offer.proposedTime != null ? " à ${offer.proposedTime}" : ""}',
+      ),
     };
 
     return Container(

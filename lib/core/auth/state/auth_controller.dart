@@ -101,6 +101,19 @@ class AuthController extends StateNotifier<AuthState> {
     return verified;
   }
 
+  /// Re-fetch the current user (e.g. after submitting profile changes)
+  /// without dropping the authenticated state.
+  Future<void> refreshProfile() async {
+    try {
+      final user = await _repository.me();
+      if (user != null) {
+        state = Authenticated(user);
+      }
+    } catch (_) {
+      // Keep the current state on transient errors.
+    }
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     state = const Unauthenticated();

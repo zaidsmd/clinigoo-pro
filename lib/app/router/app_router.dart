@@ -8,6 +8,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/care_requests/presentation/pro_care_request_detail_screen.dart';
 import '../../features/dashboard/presentation/professional_dashboard_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/registration/presentation/email_verification_screen.dart';
 import '../../features/registration/presentation/professional_registration_screen.dart';
 import '../../features/registration/presentation/registration_success_screen.dart';
@@ -109,6 +110,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.dashboard,
         builder: (context, state) => const ProfessionalDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.editProfile,
+        builder: (context, state) => const EditProfileScreen(),
       ),
       GoRoute(
         path: AppRoutes.careRequestDetail,

@@ -7,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/models/auth_user.dart';
+import '../../../core/widgets/profile_avatar.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
 
@@ -34,8 +35,11 @@ class ProHomeTab extends ConsumerWidget {
   }
 
   String _initials(String name) {
-    final parts =
-        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'P';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
@@ -79,29 +83,16 @@ class ProHomeTab extends ConsumerWidget {
             Text(
               err.toString(),
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium
-                  .copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Center(
-              child: ElevatedButton.icon(
-                onPressed: () => ref.invalidate(proDashboardProvider),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Réessayer'),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
           ],
         ),
         data: (data) {
-          final greetingName =
-              user.firstName.isNotEmpty ? user.firstName : 'Docteur';
+          final greetingName = user.firstName.isNotEmpty
+              ? user.firstName
+              : 'Docteur';
 
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -173,23 +164,28 @@ class ProHomeTab extends ConsumerWidget {
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.4),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.4,
+                                      ),
                                       width: 1.5,
                                     ),
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      _initials(user.fullName.isNotEmpty
+                                  child: ProfileAvatar(
+                                    avatarUrl: user.avatarUrl,
+                                    initials: _initials(
+                                      user.fullName.isNotEmpty
                                           ? user.fullName
-                                          : greetingName),
-                                      style: AppTextStyles.h4.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                                          : greetingName,
+                                    ),
+                                    radius: 24,
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                    initialsStyle: AppTextStyles.h4.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
@@ -215,8 +211,9 @@ class ProHomeTab extends ConsumerWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.bodySmall.copyWith(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.88),
+                                          color: Colors.white.withValues(
+                                            alpha: 0.88,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -229,12 +226,14 @@ class ProHomeTab extends ConsumerWidget {
                                       vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.2),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
+                                      ),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.3),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.3,
+                                        ),
                                       ),
                                     ),
                                     child: Row(
@@ -248,11 +247,11 @@ class ProHomeTab extends ConsumerWidget {
                                         const SizedBox(width: 4),
                                         Text(
                                           user.subscriptionPlanName!,
-                                          style:
-                                              AppTextStyles.labelSmall.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                          style: AppTextStyles.labelSmall
+                                              .copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -299,10 +298,11 @@ class ProHomeTab extends ConsumerWidget {
                                           'Revenus du mois',
                                           style: AppTextStyles.labelSmall
                                               .copyWith(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.88),
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.88,
+                                                ),
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
@@ -322,8 +322,9 @@ class ProHomeTab extends ConsumerWidget {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.22),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.22,
+                                      ),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: const Icon(
@@ -406,8 +407,9 @@ class ProHomeTab extends ConsumerWidget {
                 children: [
                   Text(
                     'Demandes récentes',
-                    style:
-                        AppTextStyles.h3.copyWith(fontWeight: FontWeight.w800),
+                    style: AppTextStyles.h3.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   InkWell(
                     onTap: onOpenCareRequests,
@@ -457,8 +459,9 @@ class ProHomeTab extends ConsumerWidget {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: AppColors.primaryContainer
-                              .withValues(alpha: 0.45),
+                          color: AppColors.primaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -478,8 +481,9 @@ class ProHomeTab extends ConsumerWidget {
                       Text(
                         'Les nouvelles demandes correspondant à vos prestations apparaîtront ici.',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.bodySmall
-                            .copyWith(color: AppColors.textSecondary),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -619,8 +623,9 @@ class _UpcomingCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryContainer
-                                  .withValues(alpha: 0.5),
+                              color: AppColors.primaryContainer.withValues(
+                                alpha: 0.5,
+                              ),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -656,8 +661,9 @@ class _UpcomingCard extends StatelessWidget {
                                   request.serviceName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.h4
-                                      .copyWith(fontWeight: FontWeight.w800),
+                                  style: AppTextStyles.h4.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                                 Text(
                                   '${request.patientName}${request.city != null && request.city!.isNotEmpty ? " • ${request.city}" : ""}',
@@ -836,21 +842,21 @@ class _RecentRequestTile extends StatelessWidget {
                 color: request.isAssignedToMe
                     ? AppColors.successContainer
                     : request.urgent
-                        ? const Color(0xFFFEF3C7)
-                        : AppColors.primaryContainer.withValues(alpha: 0.55),
+                    ? const Color(0xFFFEF3C7)
+                    : AppColors.primaryContainer.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 request.isAssignedToMe
                     ? Icons.event_available_rounded
                     : request.urgent
-                        ? Icons.bolt_rounded
-                        : Icons.medical_services_rounded,
+                    ? Icons.bolt_rounded
+                    : Icons.medical_services_rounded,
                 color: request.isAssignedToMe
                     ? AppColors.success
                     : request.urgent
-                        ? const Color(0xFFD97706)
-                        : AppColors.primaryDark,
+                    ? const Color(0xFFD97706)
+                    : AppColors.primaryDark,
                 size: 22,
               ),
             ),
@@ -866,8 +872,9 @@ class _RecentRequestTile extends StatelessWidget {
                           request.serviceName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.h4
-                              .copyWith(fontWeight: FontWeight.w800),
+                          style: AppTextStyles.h4.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -895,8 +902,9 @@ class _RecentRequestTile extends StatelessWidget {
                     '${request.patientName}${request.city != null && request.city!.isNotEmpty ? " • ${request.city}" : ""}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.bodySmall
-                        .copyWith(color: AppColors.textSecondary),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(

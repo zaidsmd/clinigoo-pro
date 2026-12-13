@@ -189,36 +189,6 @@ class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: 'Actualiser les demandes',
-                    child: InkWell(
-                      onTap: _isRefreshing ? null : _refresh,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: _isRefreshing
-                            ? const Padding(
-                                padding: EdgeInsets.all(9),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.refresh_rounded,
-                                size: 18,
-                                color: AppColors.primaryDark,
-                              ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],
@@ -244,14 +214,6 @@ class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
                     textAlign: TextAlign.center,
                     style: AppTextStyles.bodyMedium
                         .copyWith(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Center(
-                    child: OutlinedButton.icon(
-                      onPressed: _isRefreshing ? null : _refresh,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Actualiser'),
-                    ),
                   ),
                 ],
               ),
@@ -295,25 +257,6 @@ class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodySmall
                             .copyWith(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Center(
-                        child: OutlinedButton.icon(
-                          onPressed: _isRefreshing ? null : _refresh,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primaryDark,
-                            side: const BorderSide(color: AppColors.primary),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                          ),
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Actualiser'),
-                        ),
                       ),
                     ],
                   );

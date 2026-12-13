@@ -14,6 +14,7 @@ import '../../../core/auth/models/auth_user.dart';
 import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../core/widgets/profile_avatar.dart';
 import '../../care_requests/presentation/pro_care_requests_screen.dart';
 import '../../care_requests/presentation/pro_home_tab.dart';
 import '../../care_requests/state/pro_care_request_providers.dart';
@@ -23,10 +24,7 @@ import '../domain/document_checklist_item.dart';
 import '../state/dashboard_providers.dart';
 
 class ProfessionalDashboardScreen extends ConsumerStatefulWidget {
-  const ProfessionalDashboardScreen({
-    super.key,
-    this.onLaunchWebLogin,
-  });
+  const ProfessionalDashboardScreen({super.key, this.onLaunchWebLogin});
 
   final Future<bool> Function(Uri uri)? onLaunchWebLogin;
 
@@ -39,6 +37,16 @@ class _ProfessionalDashboardScreenState
     extends ConsumerState<ProfessionalDashboardScreen> {
   int _selectedTab = 0;
 
+  Future<void> _refresh() async {
+    ref.invalidate(professionalDocumentChecklistProvider);
+    ref.invalidate(proDashboardProvider);
+    ref.invalidate(proCareRequestsProvider);
+    ref.invalidate(proVisitsProvider);
+    await ref
+        .read(professionalDocumentChecklistProvider.future)
+        .then((_) {}, onError: (_) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
@@ -48,23 +56,28 @@ class _ProfessionalDashboardScreenState
     final isValidated = user?.isValidated == true;
 
     final dossierBody = SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildProfileHeader(user),
-            const SizedBox(height: AppSpacing.lg),
-            _buildVerificationCard(context, user, checklistAsync),
-            if (user?.isValidated == true) ...[
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _refresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildProfileHeader(context, user),
               const SizedBox(height: AppSpacing.lg),
-              _buildSubscriptionCard(context, user),
+              _buildVerificationCard(context, user, checklistAsync),
+              if (user?.isValidated == true) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _buildSubscriptionCard(context, user),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              _buildDetailsCard(context, user),
+              const SizedBox(height: AppSpacing.lg),
+              _buildActionsSection(context, user, checklistAsync),
             ],
-            const SizedBox(height: AppSpacing.lg),
-            _buildDetailsCard(user),
-            const SizedBox(height: AppSpacing.lg),
-            _buildActionsSection(context, user, checklistAsync),
-          ],
+          ),
         ),
       ),
     );
@@ -78,20 +91,24 @@ class _ProfessionalDashboardScreenState
           fit: BoxFit.contain,
         ),
         actions: [
-          if (isValidated)
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.primaryDark),
-              tooltip: 'Actualiser',
-              onPressed: () {
-                ref.invalidate(proDashboardProvider);
-                ref.invalidate(proCareRequestsProvider);
-                ref.invalidate(proVisitsProvider);
-              },
+          Container(
+            width: 42,
+            height: 42,
+            margin: const EdgeInsets.only(right: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF3D3D3)),
             ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded, color: AppColors.error),
-            tooltip: 'Déconnexion',
-            onPressed: () => _confirmLogout(context, ref),
+            child: IconButton(
+              icon: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.error,
+                size: 20,
+              ),
+              tooltip: 'Déconnexion',
+              onPressed: () => _confirmLogout(context, ref),
+            ),
           ),
         ],
       ),
@@ -114,6 +131,7 @@ class _ProfessionalDashboardScreenState
           : dossierBody,
       bottomNavigationBar: isValidated
           ? NavigationBar(
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
               selectedIndex: _selectedTab,
               onDestinationSelected: (idx) {
                 if (idx == 0) {
@@ -130,26 +148,34 @@ class _ProfessionalDashboardScreenState
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon:
-                      Icon(Icons.dashboard_rounded, color: AppColors.primaryDark),
+                  selectedIcon: Icon(
+                    Icons.dashboard_rounded,
+                    color: AppColors.primaryDark,
+                  ),
                   label: 'Tableau de bord',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.medical_services_outlined),
-                  selectedIcon: Icon(Icons.medical_services_rounded,
-                      color: AppColors.primaryDark),
+                  selectedIcon: Icon(
+                    Icons.medical_services_rounded,
+                    color: AppColors.primaryDark,
+                  ),
                   label: 'Demandes',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.event_note_outlined),
-                  selectedIcon:
-                      Icon(Icons.event_note_rounded, color: AppColors.primaryDark),
+                  selectedIcon: Icon(
+                    Icons.event_note_rounded,
+                    color: AppColors.primaryDark,
+                  ),
                   label: 'Visites',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon:
-                      Icon(Icons.person_rounded, color: AppColors.primaryDark),
+                  selectedIcon: Icon(
+                    Icons.person_rounded,
+                    color: AppColors.primaryDark,
+                  ),
                   label: 'Mon profil',
                 ),
               ],
@@ -158,63 +184,156 @@ class _ProfessionalDashboardScreenState
     );
   }
 
-  Widget _buildProfileHeader(AuthUser? user) {
+  Widget _buildProfileHeader(BuildContext context, AuthUser? user) {
+    final cin = user?.cinNumber;
+    final maskedCin = (cin != null && cin.length > 3)
+        ? 'CIN ••••${cin.substring(cin.length - 3)}'
+        : (cin != null && cin.isNotEmpty ? 'CIN $cin' : null);
+
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: AppRadius.md,
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE3ECF0)),
         boxShadow: AppShadows.soft,
       ),
-      child: Row(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CircleAvatar(
-            radius: 32,
-            backgroundColor: AppColors.primaryLight,
-            child: Text(
-              (user?.firstName.isNotEmpty == true ? user!.firstName[0] : 'P')
-                  .toUpperCase(),
-              style: AppTextStyles.h2.copyWith(color: AppColors.primaryDark),
+          Container(
+            height: 70,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xFF0E7C8C),
+                  Color(0xFF0891A8),
+                  Color(0xFF5CC8D9),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  user != null && user.fullName.isNotEmpty
-                      ? user.fullName
-                      : 'Professionnel de santé',
-                  style: AppTextStyles.h3,
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    user?.professionName ?? 'Professionnel de santé',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.onPrimaryContainer,
-                      fontWeight: FontWeight.w600,
+                SizedBox(
+                  height: 40,
+                  child: OverflowBox(
+                    alignment: Alignment.topLeft,
+                    maxHeight: 76,
+                    child: Transform.translate(
+                      offset: const Offset(0, -36),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(color: Colors.white, width: 4),
+                              boxShadow: AppShadows.soft,
+                            ),
+                            child: ProfileAvatar(
+                              avatarUrl: user?.avatarUrl,
+                              initials:
+                                  (user?.firstName.isNotEmpty == true
+                                          ? user!.firstName[0]
+                                          : 'P')
+                                      .toUpperCase(),
+                              radius: 34,
+                              initialsStyle: AppTextStyles.h2.copyWith(
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user != null && user.fullName.isNotEmpty
+                                      ? user.fullName
+                                      : 'Professionnel de santé',
+                                  style: AppTextStyles.h3.copyWith(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE6F6F9),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        user?.professionName ??
+                                            'Professionnel de santé',
+                                        style: AppTextStyles.labelSmall
+                                            .copyWith(
+                                              color: const Color(0xFF0B6E7E),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12,
+                                            ),
+                                      ),
+                                    ),
+                                    if (maskedCin != null)
+                                      Text(
+                                        maskedCin,
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: const Color(0xFF6B8A93),
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                if (user?.cinNumber != null && user!.cinNumber!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'CIN : ${user.cinNumber}',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w600,
+                SizedBox(
+                  height: 40,
+                  child: OutlinedButton(
+                    onPressed: () => context.push(AppRoutes.editProfile),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0B5F6E),
+                      backgroundColor: const Color(0xFFF8FBFC),
+                      side: const BorderSide(color: Color(0xFFCFE6EA)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    child: const Text('Modifier mon profil et ma bio'),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -237,105 +356,180 @@ class _ProfessionalDashboardScreenState
         ? '${expiresAt.day.toString().padLeft(2, '0')}/${expiresAt.month.toString().padLeft(2, '0')}/${expiresAt.year}'
         : null;
 
+    // Progress through the current subscription period, derived from the
+    // expiry date and the plan duration (the API does not expose the start).
+    double? progress;
+    String? remainingLabel;
+    if (expiresAt != null) {
+      final now = DateTime.now();
+      final daysRemaining = expiresAt.difference(now).inDays;
+      remainingLabel = daysRemaining > 1
+          ? '$daysRemaining jours restants'
+          : daysRemaining == 1
+          ? '1 jour restant'
+          : 'Expiré';
+      final totalDays = switch (user?.subscriptionDuration) {
+        '3_months' => 90,
+        'year' => 365,
+        'month' => 30,
+        _ => null,
+      };
+      if (totalDays != null) {
+        progress = (1 - daysRemaining / totalDays).clamp(0.0, 1.0);
+      }
+    }
+
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: AppRadius.md,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isActive
-              ? AppColors.primary.withValues(alpha: 0.35)
+              ? const Color(0xFFD6EEF3)
               : AppColors.warning.withValues(alpha: 0.5),
         ),
         boxShadow: AppShadows.soft,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
+                  color: const Color(0xFFE6F6F9),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
-                  Icons.workspace_premium_rounded,
-                  color: AppColors.primaryDark,
+                  Icons.star_rounded,
+                  color: Color(0xFF0B6E7E),
                   size: 20,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Mon abonnement',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.textMuted,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: const Color(0xFF6B8A93),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 12,
                       ),
                     ),
+                    const SizedBox(height: 1),
                     Text(
                       durationLabel != null
                           ? '$planName • $durationLabel'
                           : planName,
                       style: AppTextStyles.h4.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? AppColors.successContainer
+                      ? const Color(0xFFE3F7EE)
                       : AppColors.warningContainer,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   isActive ? 'Actif' : 'Inactif',
                   style: TextStyle(
                     color: isActive
-                        ? AppColors.onSuccessContainer
+                        ? const Color(0xFF13734A)
                         : AppColors.onWarningContainer,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
           if (expiryText != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Valable jusqu\'au $expiryText',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Valable jusqu\'au $expiryText',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: const Color(0xFF5B7C84),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                if (remainingLabel != null)
+                  Text(
+                    remainingLabel,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: const Color(0xFF0B6E7E),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
             ),
+            if (progress != null) ...[
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  height: 8,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(color: Color(0xFFE6F0F3)),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progress,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF0891A8), Color(0xFF5CC8D9)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
+            height: 44,
+            child: OutlinedButton(
               onPressed: () => context.push(AppRoutes.subscriptionPlans),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryDark,
-                side: const BorderSide(color: AppColors.primary),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+                foregroundColor: const Color(0xFF0B5F6E),
+                side: const BorderSide(color: Color(0xFF0891A8), width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              icon: const Icon(Icons.autorenew_rounded, size: 18),
-              label: Text(
+              child: Text(
                 isActive ? 'Changer ou renouveler' : 'Activer un abonnement',
-                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -351,38 +545,46 @@ class _ProfessionalDashboardScreenState
   ) {
     if (user?.isValidated == true) {
       return Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.successContainer.withValues(alpha: 0.5),
-          borderRadius: AppRadius.md,
-          border: Border.all(
-            color: AppColors.success.withValues(alpha: 0.4),
-          ),
+          color: const Color(0xFFEEF9F3),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFBFE8D2)),
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.verified_rounded,
-              color: AppColors.onSuccessContainer,
-              size: 28,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(
+                color: Color(0xFF1F9D63),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Compte vérifié & actif',
+                    'Compte vérifié et actif',
                     style: AppTextStyles.labelMedium.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: AppColors.onSuccessContainer,
+                      fontSize: 14,
+                      color: const Color(0xFF14623F),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Votre compte est validé. Vous pouvez recevoir des demandes de soins.',
+                    'Vous pouvez recevoir des demandes de soins.',
                     style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.onSuccessContainer,
+                      fontSize: 12,
+                      color: const Color(0xFF3B7A5C),
                     ),
                   ),
                 ],
@@ -399,9 +601,7 @@ class _ProfessionalDashboardScreenState
         decoration: BoxDecoration(
           color: AppColors.warningContainer.withValues(alpha: 0.5),
           borderRadius: AppRadius.md,
-          border: Border.all(
-            color: AppColors.warning.withValues(alpha: 0.5),
-          ),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
@@ -443,9 +643,7 @@ class _ProfessionalDashboardScreenState
         decoration: BoxDecoration(
           color: AppColors.errorContainer.withValues(alpha: 0.5),
           borderRadius: AppRadius.md,
-          border: Border.all(
-            color: AppColors.error.withValues(alpha: 0.5),
-          ),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +684,7 @@ class _ProfessionalDashboardScreenState
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: () => _showDocumentsSheet(context, user),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
+                icon: const Icon(Icons.upload_file_rounded, size: 18),
                 label: const Text('Mettre à jour mes pièces'),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.onErrorContainer,
@@ -499,7 +697,8 @@ class _ProfessionalDashboardScreenState
     }
 
     // Default: isDraft (account created, documents not yet submitted)
-    final requiredNames = checklistAsync.valueOrNull
+    final requiredNames =
+        checklistAsync.valueOrNull
             ?.where((doc) => doc.isRequired && !doc.uploaded)
             .map((doc) => doc.name)
             .toList() ??
@@ -513,9 +712,7 @@ class _ProfessionalDashboardScreenState
       decoration: BoxDecoration(
         color: AppColors.primaryLight.withValues(alpha: 0.35),
         borderRadius: AppRadius.md,
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,65 +774,171 @@ class _ProfessionalDashboardScreenState
     );
   }
 
-  Widget _buildDetailsCard(AuthUser? user) {
+  Widget _buildDetailsCard(BuildContext context, AuthUser? user) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: AppRadius.md,
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE3ECF0)),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Mes coordonnées', style: AppTextStyles.h4),
-          const Divider(height: 24),
-          _buildInfoItem(Icons.email_outlined, 'Email', user?.email ?? '-'),
-          const SizedBox(height: AppSpacing.md),
-          _buildInfoItem(
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Mes coordonnées',
+                    style: AppTextStyles.h4.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.push(AppRoutes.editProfile),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF0B5F6E),
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: const Text('Modifier'),
+                ),
+              ],
+            ),
+          ),
+          _buildInfoRow(
+            Icons.email_outlined,
+            'Email',
+            user?.email ?? '-',
+            isFirst: true,
+          ),
+          _buildInfoRow(
             Icons.phone_outlined,
             'Téléphone',
             user?.phone != null
                 ? '+212 ${user!.phone!.startsWith('0') ? user!.phone!.substring(1) : user!.phone}'
                 : '-',
           ),
-          const SizedBox(height: AppSpacing.md),
-          _buildInfoItem(
-            Icons.location_on_outlined,
-            'Ville',
-            user?.city ?? '-',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _buildInfoItem(
+          _buildInfoRow(Icons.location_on_outlined, 'Ville', user?.city ?? '-'),
+          _buildInfoRow(
             Icons.cake_outlined,
-            'Date de naissance',
+            'Naissance',
             user?.birthDate != null
                 ? DateTimeUtils.formatDate(user!.birthDate!)
                 : '-',
           ),
+          if (user?.bio != null && user!.bio!.isNotEmpty) ...[
+            _buildInfoRow(Icons.person_outline_rounded, 'Biographie', ''),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14, left: 46),
+              child: Text(
+                user.bio!,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+          if (user?.hasPendingChanges == true) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.warningContainer,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.hourglass_top_rounded,
+                    size: 20,
+                    color: AppColors.onWarningContainer,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Des modifications de votre profil sont en attente de validation administrative.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.onWarningContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildInfoItem(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: AppColors.textMuted),
-        const SizedBox(width: AppSpacing.md),
-        Text(
-          label,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: AppTextStyles.bodyMedium.copyWith(
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+  Widget _buildInfoRow(
+    IconData icon,
+    String label,
+    String value, {
+    bool isFirst = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: isFirst
+            ? null
+            : const Border(top: BorderSide(color: Color(0xFFEEF3F5))),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2F6F8),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 16, color: const Color(0xFF5B7C84)),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 78,
+            child: Text(
+              label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: const Color(0xFF6B8A93),
+                fontSize: 13,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -644,38 +947,57 @@ class _ProfessionalDashboardScreenState
     AuthUser? user,
     AsyncValue<List<DocumentChecklistItem>> checklistAsync,
   ) {
-    final requiredCount = checklistAsync.valueOrNull
-        ?.where((doc) => doc.isRequired)
+    final requiredDocs =
+        checklistAsync.valueOrNull?.where((doc) => doc.isRequired).toList() ??
+        const [];
+    final requiredCount = requiredDocs.length;
+    final uploadedRequiredCount = requiredDocs
+        .where((doc) => doc.uploaded)
         .length;
-    final docsSubtitle = requiredCount != null && requiredCount > 0
+    final docsSubtitle = requiredCount > 0
         ? '$requiredCount pièce${requiredCount > 1 ? 's' : ''} requise${requiredCount > 1 ? 's' : ''}'
         : 'Pièces justificatives';
+    final docsBadge = requiredCount > 0
+        ? '$uploadedRequiredCount/$requiredCount'
+        : null;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Actions rapides', style: AppTextStyles.h4),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: _ActionCard(
-                icon: Icons.calendar_month_rounded,
-                title: 'Disponibilité',
-                subtitle: 'Planning soins',
-                onTap: () {},
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: _ActionCard(
-                icon: Icons.description_outlined,
-                title: 'Documents',
-                subtitle: docsSubtitle,
-                onTap: () => _showDocumentsSheet(context, user),
-              ),
-            ),
-          ],
+        Text(
+          'Actions rapides',
+          style: AppTextStyles.h4.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _QuickActionRow(
+          icon: Icons.calendar_month_rounded,
+          iconBackground: const Color(0xFFE6F6F9),
+          iconColor: const Color(0xFF0B6E7E),
+          title: 'Disponibilités',
+          subtitle: 'Planning des soins',
+          onTap: () {},
+        ),
+        const SizedBox(height: 10),
+        _QuickActionRow(
+          icon: Icons.description_outlined,
+          iconBackground: const Color(0xFFFDF0E6),
+          iconColor: const Color(0xFFB25E12),
+          title: 'Documents',
+          subtitle: docsSubtitle,
+          badge: docsBadge,
+          onTap: () => _showDocumentsSheet(context, user),
+        ),
+        const SizedBox(height: 10),
+        _QuickActionRow(
+          icon: Icons.edit_outlined,
+          iconBackground: const Color(0xFFEFEAFB),
+          iconColor: const Color(0xFF5B43B5),
+          title: 'Profil public',
+          subtitle: 'Photo, bio et spécialités',
+          onTap: () => context.push(AppRoutes.editProfile),
         ),
       ],
     );
@@ -737,8 +1059,9 @@ class _ProfessionalDashboardScreenState
             const SizedBox(height: AppSpacing.lg),
             Consumer(
               builder: (context, ref, _) {
-                final checklistAsync =
-                    ref.watch(professionalDocumentChecklistProvider);
+                final checklistAsync = ref.watch(
+                  professionalDocumentChecklistProvider,
+                );
 
                 return checklistAsync.when(
                   loading: () => const Padding(
@@ -768,8 +1091,9 @@ class _ProfessionalDashboardScreenState
                           ),
                         ),
                         TextButton(
-                          onPressed: () =>
-                              ref.invalidate(professionalDocumentChecklistProvider),
+                          onPressed: () => ref.invalidate(
+                            professionalDocumentChecklistProvider,
+                          ),
                           child: const Text('Réessayer'),
                         ),
                       ],
@@ -801,10 +1125,11 @@ class _ProfessionalDashboardScreenState
                             icon: docs[i].isValidated
                                 ? Icons.verified_outlined
                                 : (docs[i].isRejected
-                                    ? Icons.error_outline_rounded
-                                    : Icons.description_outlined),
+                                      ? Icons.error_outline_rounded
+                                      : Icons.description_outlined),
                             title: docs[i].name,
-                            subtitle: docs[i].isRejected &&
+                            subtitle:
+                                docs[i].isRejected &&
                                     docs[i].rejectionReason != null &&
                                     docs[i].rejectionReason!.isNotEmpty
                                 ? 'Rejeté : ${docs[i].rejectionReason}'
@@ -860,9 +1185,7 @@ class _ProfessionalDashboardScreenState
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.md,
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
                 ),
               )
             else
@@ -870,9 +1193,7 @@ class _ProfessionalDashboardScreenState
                 onPressed: () => Navigator.pop(ctx),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.md,
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
                 ),
                 child: const Text('Fermer'),
               ),
@@ -896,9 +1217,7 @@ class _ProfessionalDashboardScreenState
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Impossible d’ouvrir la page de connexion web ($uri).',
-          ),
+          content: Text('Impossible d’ouvrir la page de connexion web ($uri).'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -917,22 +1236,22 @@ class _ProfessionalDashboardScreenState
     final badgeBg = isDone
         ? AppColors.successContainer
         : isRejected
-            ? AppColors.errorContainer
-            : status == 'En examen'
-                ? AppColors.warningContainer
-                : isRequired
-                    ? AppColors.errorContainer.withValues(alpha: 0.6)
-                    : AppColors.border.withValues(alpha: 0.5);
+        ? AppColors.errorContainer
+        : status == 'En examen'
+        ? AppColors.warningContainer
+        : isRequired
+        ? AppColors.errorContainer.withValues(alpha: 0.6)
+        : AppColors.border.withValues(alpha: 0.5);
 
     final badgeFg = isDone
         ? AppColors.onSuccessContainer
         : isRejected
-            ? AppColors.onErrorContainer
-            : status == 'En examen'
-                ? AppColors.onWarningContainer
-                : isRequired
-                    ? AppColors.onErrorContainer
-                    : AppColors.textSecondary;
+        ? AppColors.onErrorContainer
+        : status == 'En examen'
+        ? AppColors.onWarningContainer
+        : isRequired
+        ? AppColors.onErrorContainer
+        : AppColors.textSecondary;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -940,7 +1259,9 @@ class _ProfessionalDashboardScreenState
         color: AppColors.surface,
         borderRadius: AppRadius.sm,
         border: Border.all(
-          color: isRejected ? AppColors.error.withValues(alpha: 0.5) : AppColors.border,
+          color: isRejected
+              ? AppColors.error.withValues(alpha: 0.5)
+              : AppColors.border,
         ),
       ),
       child: Row(
@@ -1018,54 +1339,98 @@ class _ProfessionalDashboardScreenState
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
+class _QuickActionRow extends StatelessWidget {
+  const _QuickActionRow({
     required this.icon,
+    required this.iconBackground,
+    required this.iconColor,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.badge,
   });
 
   final IconData icon;
+  final Color iconBackground;
+  final Color iconColor;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: AppRadius.md,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: AppRadius.md,
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: AppRadius.md,
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE3ECF0)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: AppRadius.sm,
+                  color: iconBackground,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: AppColors.primaryDark, size: 22),
+                child: Icon(icon, color: iconColor, size: 20),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                title,
-                style: AppTextStyles.labelMedium
-                    .copyWith(fontWeight: FontWeight.w700),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: const Color(0xFF6B8A93),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Text(
-                subtitle,
-                style: AppTextStyles.bodySmall,
-              ),
+              if (badge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: iconBackground,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: TextStyle(
+                      color: iconColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: Color(0xFF9AB0B7),
+                ),
             ],
           ),
         ),

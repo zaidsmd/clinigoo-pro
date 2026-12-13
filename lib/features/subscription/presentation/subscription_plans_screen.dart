@@ -50,6 +50,14 @@ class _SubscriptionPlansScreenState
     };
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(subscriptionPlansProvider);
+    await ref
+        .read(subscriptionPlansProvider.future)
+        .then((_) {}, onError: (_) {});
+    await ref.read(authControllerProvider.notifier).checkAuthStatus();
+  }
+
   Future<void> _confirmSubscription(List<SubscriptionPlan> plans) async {
     if (_selectedPlanId == null && plans.isNotEmpty) {
       _selectedPlanId = plans.first.id;
@@ -116,19 +124,6 @@ class _SubscriptionPlansScreenState
           ),
           actions: [
             IconButton(
-              tooltip: 'Actualiser',
-              icon: const Icon(
-                Icons.refresh_rounded,
-                color: AppColors.primaryDark,
-              ),
-              onPressed: () async {
-                ref.invalidate(subscriptionPlansProvider);
-                await ref
-                    .read(authControllerProvider.notifier)
-                    .checkAuthStatus();
-              },
-            ),
-            IconButton(
               tooltip: 'Déconnexion',
               icon: const Icon(Icons.logout_rounded, color: AppColors.error),
               onPressed: () async {
@@ -143,15 +138,20 @@ class _SubscriptionPlansScreenState
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
-          error: (err, _) => Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+          error: (err, _) => RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 56,
-                  color: AppColors.textSecondary,
+                const SizedBox(height: 80),
+                const Center(
+                  child: Icon(
+                    Icons.cloud_off_rounded,
+                    size: 56,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -166,26 +166,25 @@ class _SubscriptionPlansScreenState
                       .copyWith(color: AppColors.textSecondary),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(
-                  label: 'Réessayer',
-                  icon: Icons.refresh_rounded,
-                  onPressed: () => ref.invalidate(subscriptionPlansProvider),
-                ),
               ],
             ),
           ),
           data: (plans) {
             if (plans.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              return RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   children: [
-                    const Icon(
-                      Icons.workspace_premium_outlined,
-                      size: 56,
-                      color: AppColors.textMuted,
+                    const SizedBox(height: 80),
+                    const Center(
+                      child: Icon(
+                        Icons.workspace_premium_outlined,
+                        size: 56,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
@@ -199,13 +198,6 @@ class _SubscriptionPlansScreenState
                       style: AppTextStyles.bodySmall
                           .copyWith(color: AppColors.textSecondary),
                       textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppButton(
-                      label: 'Actualiser les plans',
-                      icon: Icons.refresh_rounded,
-                      onPressed: () =>
-                          ref.invalidate(subscriptionPlansProvider),
                     ),
                   ],
                 ),
@@ -230,12 +222,8 @@ class _SubscriptionPlansScreenState
               children: [
                 Expanded(
                   child: RefreshIndicator(
-                    onRefresh: () async {
-                      ref.invalidate(subscriptionPlansProvider);
-                      await ref
-                          .read(subscriptionPlansProvider.future)
-                          .then((_) {}, onError: (_) {});
-                    },
+                    color: AppColors.primary,
+                    onRefresh: _refresh,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(

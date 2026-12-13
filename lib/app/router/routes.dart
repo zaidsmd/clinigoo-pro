@@ -7,6 +7,7 @@ abstract final class AppRoutes {
   static const String subscriptionPlans = '/subscription/plans';
   static const String registerSuccess = '/register/success';
   static const String dashboard = '/dashboard';
+  static const String editProfile = '/profile/edit';
   static const String careRequestDetail = '/care-requests/:id';
   static String careRequestDetailOf(int id) => '/care-requests/$id';
 }
