@@ -36,6 +36,34 @@ class ProfessionalDashboardScreen extends ConsumerStatefulWidget {
 class _ProfessionalDashboardScreenState
     extends ConsumerState<ProfessionalDashboardScreen> {
   int _selectedTab = 0;
+  final List<int> _tabHistory = <int>[];
+
+  void _selectTab(int idx, {bool recordHistory = true}) {
+    if (idx == _selectedTab) {
+      if (idx == 0) {
+        ref.invalidate(proDashboardProvider);
+      } else if (idx == 1) {
+        ref.invalidate(proCareRequestsProvider);
+      } else if (idx == 2) {
+        ref.invalidate(proVisitsProvider);
+      }
+      return;
+    }
+    if (idx == 0) {
+      ref.invalidate(proDashboardProvider);
+    } else if (idx == 1) {
+      ref.invalidate(proCareRequestsProvider);
+    } else if (idx == 2) {
+      ref.invalidate(proVisitsProvider);
+    }
+    setState(() {
+      if (recordHistory &&
+          (_tabHistory.isEmpty || _tabHistory.last != _selectedTab)) {
+        _tabHistory.add(_selectedTab);
+      }
+      _selectedTab = idx;
+    });
+  }
 
   Future<void> _refresh() async {
     ref.invalidate(professionalDocumentChecklistProvider);
@@ -56,12 +84,18 @@ class _ProfessionalDashboardScreenState
     final isValidated = user?.isValidated == true;
 
     final dossierBody = SafeArea(
+      bottom: false,
       child: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: _refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            isValidated ? 108 : AppSpacing.xl,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -82,105 +116,73 @@ class _ProfessionalDashboardScreenState
       ),
     );
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: SvgPicture.asset(
-          'assets/svg/logo-long.svg',
-          height: 80,
-          fit: BoxFit.contain,
-        ),
-        actions: [
-          Container(
-            width: 42,
-            height: 42,
-            margin: const EdgeInsets.only(right: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF3D3D3)),
-            ),
-            child: IconButton(
-              icon: const Icon(
-                Icons.logout_rounded,
-                color: AppColors.error,
-                size: 20,
-              ),
-              tooltip: 'Déconnexion',
-              onPressed: () => _confirmLogout(context, ref),
-            ),
+    return PopScope(
+      canPop: !isValidated || _tabHistory.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _tabHistory.isEmpty) return;
+        final previous = _tabHistory.removeLast();
+        _selectTab(previous, recordHistory: false);
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: SvgPicture.asset(
+            'assets/svg/logo-long.svg',
+            height: 80,
+            fit: BoxFit.contain,
           ),
-        ],
+          actions: [
+            Container(
+              width: 42,
+              height: 42,
+              margin: const EdgeInsets.only(right: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFF3D3D3)),
+              ),
+              child: IconButton(
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.error,
+                  size: 20,
+                ),
+                tooltip: 'Déconnexion',
+                onPressed: () => _confirmLogout(context, ref),
+              ),
+            ),
+          ],
+        ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            isValidated && user != null
+                ? IndexedStack(
+                    index: _selectedTab,
+                    children: [
+                      ProHomeTab(
+                        user: user,
+                        onOpenCareRequests: () => _selectTab(1),
+                      ),
+                      const ProCareRequestsScreen(),
+                      const ProVisitsScreen(),
+                      dossierBody,
+                    ],
+                  )
+                : dossierBody,
+            if (isValidated)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _ProFloatingBottomNav(
+                  currentIndex: _selectedTab,
+                  onSelect: (idx) => _selectTab(idx),
+                ),
+              ),
+          ],
+        ),
       ),
-      body: isValidated && user != null
-          ? IndexedStack(
-              index: _selectedTab,
-              children: [
-                ProHomeTab(
-                  user: user,
-                  onOpenCareRequests: () {
-                    ref.invalidate(proCareRequestsProvider);
-                    setState(() => _selectedTab = 1);
-                  },
-                ),
-                const ProCareRequestsScreen(),
-                const ProVisitsScreen(),
-                dossierBody,
-              ],
-            )
-          : dossierBody,
-      bottomNavigationBar: isValidated
-          ? NavigationBar(
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-              selectedIndex: _selectedTab,
-              onDestinationSelected: (idx) {
-                if (idx == 0) {
-                  ref.invalidate(proDashboardProvider);
-                } else if (idx == 1) {
-                  ref.invalidate(proCareRequestsProvider);
-                } else if (idx == 2) {
-                  ref.invalidate(proVisitsProvider);
-                }
-                setState(() => _selectedTab = idx);
-              },
-              backgroundColor: Colors.white,
-              indicatorColor: AppColors.primaryContainer,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(
-                    Icons.dashboard_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  label: 'Tableau de bord',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.medical_services_outlined),
-                  selectedIcon: Icon(
-                    Icons.medical_services_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  label: 'Demandes',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.event_note_outlined),
-                  selectedIcon: Icon(
-                    Icons.event_note_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  label: 'Visites',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(
-                    Icons.person_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  label: 'Mon profil',
-                ),
-              ],
-            )
-          : null,
     );
   }
 
@@ -317,12 +319,11 @@ class _ProfessionalDashboardScreenState
                 ),
                 SizedBox(
                   height: 40,
-                  child: OutlinedButton(
+                  child: FilledButton.tonal(
                     onPressed: () => context.push(AppRoutes.editProfile),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0B5F6E),
-                      backgroundColor: const Color(0xFFF8FBFC),
-                      side: const BorderSide(color: Color(0xFFCFE6EA)),
+                    style: FilledButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      backgroundColor: AppColors.primaryLight,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -515,11 +516,11 @@ class _ProfessionalDashboardScreenState
           const SizedBox(height: 14),
           SizedBox(
             height: 44,
-            child: OutlinedButton(
+            child: FilledButton.tonal(
               onPressed: () => context.push(AppRoutes.subscriptionPlans),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0B5F6E),
-                side: const BorderSide(color: Color(0xFF0891A8), width: 1.5),
+              style: FilledButton.styleFrom(
+                foregroundColor: AppColors.primaryDark,
+                backgroundColor: AppColors.primaryLight,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -826,7 +827,7 @@ class _ProfessionalDashboardScreenState
             Icons.phone_outlined,
             'Téléphone',
             user?.phone != null
-                ? '+212 ${user!.phone!.startsWith('0') ? user!.phone!.substring(1) : user!.phone}'
+                ? '+212 ${user!.phone!.startsWith('0') ? user.phone!.substring(1) : user.phone}'
                 : '-',
           ),
           _buildInfoRow(Icons.location_on_outlined, 'Ville', user?.city ?? '-'),
@@ -1189,9 +1190,11 @@ class _ProfessionalDashboardScreenState
                 ),
               )
             else
-              OutlinedButton(
+              FilledButton.tonal(
                 onPressed: () => Navigator.pop(ctx),
-                style: OutlinedButton.styleFrom(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryLight,
+                  foregroundColor: AppColors.primaryDark,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
                 ),
@@ -1432,6 +1435,97 @@ class _QuickActionRow extends StatelessWidget {
                   color: Color(0xFF9AB0B7),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProFloatingBottomNav extends StatelessWidget {
+  const _ProFloatingBottomNav({
+    required this.currentIndex,
+    required this.onSelect,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    const items = <(IconData, String)>[
+      (Icons.home_outlined, 'Accueil'),
+      (Icons.article_outlined, 'Demandes'),
+      (Icons.event_note_outlined, 'Visites'),
+      (Icons.person_outline_rounded, 'Profil'),
+    ];
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        (bottomInset > 0 ? bottomInset : 12) + 4,
+      ),
+      child: Container(
+        height: 62,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x140E2F3D),
+              blurRadius: 26,
+              offset: Offset(0, 10),
+            ),
+            BoxShadow(
+              color: Color(0x080E2F3D),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Material(
+          color: Colors.transparent,
+          child: Row(
+            children: List.generate(items.length, (index) {
+              final (icon, label) = items[index];
+              final selected = index == currentIndex;
+              final color = selected
+                  ? AppColors.primaryDark
+                  : const Color(0xFF64748B);
+              return Expanded(
+                child: Tooltip(
+                  message: label,
+                  child: InkWell(
+                    onTap: () => onSelect(index),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 25, color: color),
+                          const SizedBox(height: 5),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: selected ? 5.5 : 0,
+                            height: selected ? 5.5 : 0,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primaryDark,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
       ),
