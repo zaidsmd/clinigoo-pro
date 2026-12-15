@@ -179,6 +179,9 @@ class _ProCareRequestDetailScreenState
         ),
       );
     } on AppException catch (e) {
+      ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+      ref.invalidate(proCareRequestsProvider);
+      ref.invalidate(proDashboardProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
@@ -518,6 +521,9 @@ class _ProCareRequestDetailScreenState
         ),
       );
     } on AppException catch (e) {
+      ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+      ref.invalidate(proCareRequestsProvider);
+      ref.invalidate(proDashboardProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
@@ -682,6 +688,18 @@ class _ProCareRequestDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(proCareRequestDetailProvider(widget.careRequestId), (
+      previous,
+      next,
+    ) {
+      if (next.hasError && !(previous?.hasError ?? false)) {
+        // Purge stale cached care request cards from lists/dashboard if the
+        // request was cancelled or is no longer available.
+        ref.invalidate(proCareRequestsProvider);
+        ref.invalidate(proDashboardProvider);
+      }
+    });
+
     final detailAsync = ref.watch(
       proCareRequestDetailProvider(widget.careRequestId),
     );
@@ -765,9 +783,17 @@ class _ProCareRequestDetailScreenState
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  err.toString(),
+                  'Demande indisponible',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMedium,
+                  style: AppTextStyles.h3,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  err is AppException ? err.message : err.toString(),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(label: 'Retour', onPressed: () => context.pop()),
