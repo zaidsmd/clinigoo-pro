@@ -115,6 +115,7 @@ class AuthUser {
           proProfile?['avatar_url']?.toString() ??
           proProfile?['avatar']?.toString() ??
           json['avatar_url']?.toString() ??
+          json['avatarUrl']?.toString() ??
           json['avatar']?.toString(),
       pendingChanges: _parsePendingChanges(
         proProfile?['pending_data'] ??
