@@ -7,6 +7,7 @@ import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../care_requests/state/pro_care_request_providers.dart';
 import '../domain/pro_visit.dart';
@@ -49,6 +50,9 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
       ref.invalidate(proVisitsProvider);
       ref.invalidate(proDashboardProvider);
       ref.invalidate(proCareRequestDetailProvider(visit.careRequestId));
+      if (newStatus == 'in_progress' || newStatus == 'completed') {
+        await ref.read(authControllerProvider.notifier).refreshProfile();
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -60,6 +64,10 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
           backgroundColor: AppColors.success,
         ),
       );
+      if (newStatus == 'in_progress') {
+        context.go(AppRoutes.visitDetailOf(visit.id));
+        return;
+      }
       if (newStatus == 'completed') {
         final reviewed = await showProVisitReviewSheet(
           context,

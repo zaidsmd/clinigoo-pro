@@ -23,6 +23,7 @@ class AuthUser {
     this.subscriptionStatus,
     this.subscriptionExpiresAt,
     this.hasActiveSubscription = false,
+    this.activeInProgressVisitId,
   });
 
   final String id;
@@ -50,8 +51,10 @@ class AuthUser {
   final String? subscriptionStatus;
   final DateTime? subscriptionExpiresAt;
   final bool hasActiveSubscription;
+  final int? activeInProgressVisitId;
 
   bool get hasSubscription => hasActiveSubscription;
+  bool get hasActiveInProgressVisit => activeInProgressVisitId != null;
 
   String get fullName => '$firstName $lastName'.trim();
   bool get isDraft => status == null || status == 'draft';
@@ -138,6 +141,9 @@ class AuthUser {
           ? DateTime.tryParse(proProfile!['subscription_expires_at'].toString())
           : null,
       hasActiveSubscription: proProfile?['has_active_subscription'] == true,
+      activeInProgressVisitId: int.tryParse(
+        json['active_in_progress_visit_id']?.toString() ?? '',
+      ),
     );
   }
 
@@ -158,6 +164,7 @@ class AuthUser {
     'avatarUrl': avatarUrl,
     'pendingChanges': pendingChanges,
     'emailVerified': emailVerified,
+    'activeInProgressVisitId': activeInProgressVisitId,
   };
 }
 

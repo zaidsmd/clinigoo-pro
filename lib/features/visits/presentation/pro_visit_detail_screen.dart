@@ -10,6 +10,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/auth/state/auth_providers.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/clinigoo_ui_components.dart';
@@ -108,6 +109,9 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
       ref.invalidate(proVisitsProvider);
       ref.invalidate(proDashboardProvider);
       ref.invalidate(proCareRequestsProvider);
+      if (newStatus == 'in_progress' || newStatus == 'completed') {
+        await ref.read(authControllerProvider.notifier).refreshProfile();
+      }
       if (!mounted) return;
       _showSnack(switch (newStatus) {
         'in_progress' => 'Visite démarrée — bon soin !',
@@ -611,16 +615,20 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
   Widget build(BuildContext context) {
     final visitAsync = ref.watch(proVisitDetailProvider(widget.visitId));
     final currentVisit = visitAsync.value;
+    final isLocked = currentVisit?.isInProgress ?? false;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: _buildAppBar(currentVisit),
-      body: SafeArea(
-        top: false,
-        child: visitAsync.when(
-          loading: () => const _SkeletonScreen(),
-          error: (_, _) => _ErrorState(onRetry: _refresh),
-          data: (visit) => _buildData(visit),
+    return PopScope(
+      canPop: !isLocked,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: _buildAppBar(currentVisit),
+        body: SafeArea(
+          top: false,
+          child: visitAsync.when(
+            loading: () => const _SkeletonScreen(),
+            error: (_, _) => _ErrorState(onRetry: _refresh),
+            data: (visit) => _buildData(visit),
+          ),
         ),
       ),
     );
@@ -628,20 +636,30 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
 
   AppBar _buildAppBar(ProVisit? visit) {
     final address = visit == null ? '' : _fullAddress(visit);
+    final isLocked = visit?.isInProgress ?? false;
     return AppBar(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      leading: Padding(
-        padding: const EdgeInsets.only(left: 12),
-        child: Center(
-          child: ClinigooIconButton(
-            icon: Icons.arrow_back_rounded,
-            onPressed: () => context.pop(),
-            tooltip: 'Retour',
-          ),
-        ),
-      ),
+      automaticallyImplyLeading: false,
+      leading: isLocked
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Center(
+                child: ClinigooIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(AppRoutes.dashboard);
+                    }
+                  },
+                  tooltip: 'Retour',
+                ),
+              ),
+            ),
       title: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -775,6 +793,39 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
                 AppSpacing.xl,
               ),
               children: [
+                if (visit.isInProgress) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: AppRadius.md,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.lock_clock_rounded,
+                          size: 20,
+                          color: AppColors.primaryDark,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Visite en cours — terminez cette visite pour accéder au reste de l’application.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 // 1 ── Hero
                 _EntranceItem(
                   index: 0,
@@ -1829,27 +1880,29 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          SizedBox(
-            height: 44,
-            child: TextButton.icon(
-              onPressed: _updatingStatus
-                  ? null
-                  : () => _updateStatus(visit, 'cancelled'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.coralDark,
-                backgroundColor: AppColors.errorLight,
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
-              ),
-              icon: const Icon(Icons.cancel_outlined, size: 17),
-              label: Text(
-                'Annuler la visite',
-                style: AppTextStyles.buttonMedium.copyWith(
-                  color: AppColors.coralDark,
+          if (!isInProgress) ...[
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              height: 44,
+              child: TextButton.icon(
+                onPressed: _updatingStatus
+                    ? null
+                    : () => _updateStatus(visit, 'cancelled'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.coralDark,
+                  backgroundColor: AppColors.errorLight,
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+                ),
+                icon: const Icon(Icons.cancel_outlined, size: 17),
+                label: Text(
+                  'Annuler la visite',
+                  style: AppTextStyles.buttonMedium.copyWith(
+                    color: AppColors.coralDark,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

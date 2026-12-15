@@ -60,6 +60,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (authState is Authenticated) {
         final user = authState.user;
+        final activeVisitId = user.activeInProgressVisitId;
+        if (activeVisitId != null &&
+            user.emailVerified &&
+            (!user.isValidated || user.hasSubscription)) {
+          final activeVisitPath = AppRoutes.visitDetailOf(activeVisitId);
+          final activeChatPath = AppRoutes.visitChatOf(activeVisitId);
+          final currentPath = state.uri.path;
+          if (currentPath != activeVisitPath && currentPath != activeChatPath) {
+            return activeVisitPath;
+          }
+          return null;
+        }
         if (location == AppRoutes.dashboard ||
             location.startsWith('/care-requests') ||
             location.startsWith('/visits')) {
