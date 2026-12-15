@@ -11,6 +11,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../care_requests/state/pro_care_request_providers.dart';
 import '../domain/pro_visit.dart';
 import '../state/pro_visit_providers.dart';
+import 'widgets/pro_visit_review_sheet.dart';
 
 class ProVisitsScreen extends ConsumerStatefulWidget {
   const ProVisitsScreen({super.key});
@@ -42,7 +43,7 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
     if (_updatingVisitId != null) return;
     setState(() => _updatingVisitId = visit.id);
     try {
-      await ref
+      final updated = await ref
           .read(proVisitRepositoryProvider)
           .updateVisitStatus(visit.id, newStatus);
       ref.invalidate(proVisitsProvider);
@@ -59,6 +60,21 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
           backgroundColor: AppColors.success,
         ),
       );
+      if (newStatus == 'completed') {
+        final reviewed = await showProVisitReviewSheet(
+          context,
+          visit: updated,
+        );
+        if (reviewed && mounted) {
+          ref.invalidate(proVisitsProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Merci pour votre évaluation !'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      }
     } on AppException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,14 +121,7 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
         // Filter Header
         Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x080F172A),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
+            color: Colors.white
           ),
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -235,7 +244,7 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
                     AppSpacing.lg,
                     AppSpacing.md,
                     AppSpacing.lg,
-                    AppSpacing.xl,
+                    108,
                   ),
                   itemCount: page.items.length,
                   separatorBuilder: (_, _) =>
@@ -245,9 +254,12 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
                     return _VisitCard(
                       visit: visit,
                       isUpdating: _updatingVisitId == visit.id,
-                      onTap: () => context.push(
-                        AppRoutes.careRequestDetailOf(visit.careRequestId),
-                      ),
+                      onTap: () async {
+                        await context.push(
+                          AppRoutes.visitDetailOf(visit.id),
+                        );
+                        if (mounted) _refresh();
+                      },
                       onCall: visit.patientPhone != null &&
                               visit.patientPhone!.isNotEmpty
                           ? () => _callPhone(visit.patientPhone!)
@@ -265,6 +277,10 @@ class _ProVisitsScreenState extends ConsumerState<ProVisitsScreen> {
                       onComplete: visit.isInProgress
                           ? () => _updateStatus(visit, 'completed')
                           : null,
+                      onChat: () async {
+                        await context.push(AppRoutes.visitChatOf(visit.id));
+                        if (mounted) ref.invalidate(proVisitsProvider);
+                      },
                     );
                   },
                 );
@@ -331,6 +347,7 @@ class _VisitCard extends StatelessWidget {
     this.onMaps,
     this.onStart,
     this.onComplete,
+    required this.onChat,
   });
 
   final ProVisit visit;
@@ -340,6 +357,7 @@ class _VisitCard extends StatelessWidget {
   final VoidCallback? onMaps;
   final VoidCallback? onStart;
   final VoidCallback? onComplete;
+  final VoidCallback onChat;
 
   String _formatGenderAge() {
     final g = (visit.patientGender ?? '').trim().toLowerCase();
@@ -389,241 +407,569 @@ class _VisitCard extends StatelessWidget {
     final fullAddress = [visit.addressLine, visit.city]
         .where((e) => e != null && e.trim().isNotEmpty)
         .join(', ');
+    final initials = visit.patientName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
+    final scheduleParts = <String>[
+      visit.visitDate ?? 'Date à confirmer',
+      if (visit.visitTime != null && visit.visitTime!.isNotEmpty)
+        visit.visitTime!,
+      if (visit.serviceDurationMinutes != null)
+        '${visit.serviceDurationMinutes} min',
+    ];
+    final patientSubtitleParts = <String>[
+      if (genderAge.isNotEmpty) genderAge,
+      if (visit.city != null && visit.city!.trim().isNotEmpty)
+        visit.city!.trim(),
+    ];
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x060F172A),
-                blurRadius: 12,
-                offset: Offset(0, 4),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0B0E2F3D),
+            blurRadius: 24,
+            offset: Offset(0, 8),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          BoxShadow(
+            color: Color(0x050E2F3D),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
             children: [
-              // Top badge + price
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(statusIcon, size: 13, color: fg),
-                        const SizedBox(width: 4),
-                        Text(
-                          statusLabel,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: _VisitCardBackdrop(
+                    status: visit.status,
+                    accent: fg,
+                    softTint: bg,
+                    watermarkIcon: statusIcon,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    visit.reference,
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryContainer.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${visit.price.round()} MAD',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              Text(
-                visit.serviceName,
-                style: AppTextStyles.h4.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
-
-              // Date & Time
-              Row(
-                children: [
-                  const Icon(Icons.calendar_today_rounded,
-                      size: 15, color: AppColors.primaryDark),
-                  const SizedBox(width: 6),
-                  Text(
-                    visit.visitDate ?? 'Date à confirmer',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Quiet top meta row: dot status pill + unread dot + bold price
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: fg,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              color: fg,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.1,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (visit.visitTime != null &&
-                      visit.visitTime!.isNotEmpty) ...[
-                    const SizedBox(width: 12),
-                    const Icon(Icons.access_time_filled_rounded,
-                        size: 15, color: AppColors.primaryDark),
-                    const SizedBox(width: 5),
+                    if (visit.unreadMessagesCount > 0) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.coral,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.chat_bubble_rounded,
+                              size: 10,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${visit.unreadMessagesCount}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
                     Text(
-                      visit.visitTime!,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.w700,
+                      '${visit.price.round()} MAD',
+                      style: AppTextStyles.h4.copyWith(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
                       ),
                     ),
                   ],
-                ],
-              ),
-              const SizedBox(height: 10),
+                ),
+                const SizedBox(height: 14),
 
-              // Patient + call
-              Row(
-                children: [
-                  const Icon(Icons.person_outline_rounded,
-                      size: 16, color: AppColors.textSecondary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      genderAge.isNotEmpty
-                          ? '${visit.patientName} ($genderAge)'
-                          : visit.patientName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                // 2. Hero Service Title + crisp inline schedule
+                Text(
+                  visit.serviceName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.h3.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -0.3,
+                    height: 1.2,
                   ),
-                  if (onCall != null)
-                    IconButton(
-                      onPressed: onCall,
-                      tooltip: 'Appeler',
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.successContainer,
-                        foregroundColor: AppColors.onSuccessContainer,
-                      ),
-                      icon: const Icon(Icons.phone_rounded, size: 17),
-                    ),
-                ],
-              ),
-
-              if (fullAddress.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                ),
+                const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.place_outlined,
-                        size: 16, color: AppColors.textSecondary),
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 14.5,
+                      color: AppColors.primaryDark,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        fullAddress,
+                        scheduleParts.join('  ·  '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodySmall
-                            .copyWith(color: AppColors.textSecondary),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                    if (onMaps != null)
-                      TextButton.icon(
-                        onPressed: onMaps,
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF047857),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: const Icon(Icons.map_rounded, size: 15),
-                        label: const Text(
-                          'Maps',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
-              ],
 
-              if (onStart != null || onComplete != null) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed:
-                        isUpdating ? null : (onStart ?? onComplete),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: onStart != null
-                          ? AppColors.primary
-                          : AppColors.success,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 16),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                const SizedBox(height: 14),
+
+                // 3. Compact Patient & Quick Utility Row (squircle avatar + call/maps)
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE3F7FA), Color(0xFFCCF0F7)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        initials.isNotEmpty ? initials : 'P',
+                        style: const TextStyle(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                    icon: isUpdating
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            visit.patientName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
                             ),
-                          )
-                        : Icon(
-                            onStart != null
-                                ? Icons.play_arrow_rounded
-                                : Icons.check_circle_outline_rounded,
-                            size: 18,
                           ),
-                    label: Text(
-                      onStart != null
-                          ? 'Démarrer la visite'
-                          : 'Terminer la visite',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
+                          const SizedBox(height: 2),
+                          Text(
+                            patientSubtitleParts.isNotEmpty
+                                ? patientSubtitleParts.join(' · ')
+                                : (fullAddress.isNotEmpty
+                                    ? fullAddress
+                                    : visit.reference),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+                    if (onCall != null) ...[
+                      const SizedBox(width: 8),
+                      _UtilityIconButton(
+                        icon: Icons.phone_rounded,
+                        backgroundColor: AppColors.successContainer,
+                        foregroundColor: AppColors.onSuccessContainer,
+                        tooltip: 'Appeler',
+                        onTap: onCall!,
+                      ),
+                    ],
+                    if (onMaps != null) ...[
+                      const SizedBox(width: 8),
+                      _UtilityIconButton(
+                        icon: Icons.near_me_rounded,
+                        backgroundColor: AppColors.primaryLight,
+                        foregroundColor: AppColors.primaryDark,
+                        tooltip: 'Itinéraire',
+                        onTap: onMaps!,
+                      ),
+                    ],
+                  ],
                 ),
+
+                // 4. Modern Bottom Action Bar (hidden once visit is completed/cancelled)
+                if (!visit.isClosed) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: (onStart != null || onComplete != null) ? 2 : 1,
+                        child: FilledButton.tonal(
+                          onPressed: onChat,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primaryLight,
+                            foregroundColor: AppColors.primaryDark,
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 16.5,
+                              ),
+                              const SizedBox(width: 7),
+                              const Flexible(
+                                child: Text(
+                                  'Message',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ),
+                              if (visit.unreadMessagesCount > 0) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.coral,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${visit.unreadMessagesCount}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (onStart != null || onComplete != null) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: FilledButton.icon(
+                            onPressed:
+                                isUpdating ? null : (onStart ?? onComplete),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: onStart != null
+                                  ? AppColors.primaryDark
+                                  : AppColors.success,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 46),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: isUpdating
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    onStart != null
+                                        ? Icons.play_arrow_rounded
+                                        : Icons.check_rounded,
+                                    size: 19,
+                                  ),
+                            label: Text(
+                              onStart != null ? 'Démarrer' : 'Terminer',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ],
+            ),
+          ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitCardBackdrop extends StatelessWidget {
+  const _VisitCardBackdrop({
+    required this.status,
+    required this.accent,
+    required this.softTint,
+    required this.watermarkIcon,
+  });
+
+  final String status;
+  final Color accent;
+  final Color softTint;
+  final IconData watermarkIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final topRightGlow = switch (status) {
+      'in_progress' => const Color(0xFF00B4D8),
+      'completed' => const Color(0xFF10B981),
+      'cancelled' => const Color(0xFFFF6B6B),
+      _ => const Color(0xFF7C3AED),
+    };
+
+    return Stack(
+      children: [
+        // 1. Subtle status-tinted gradient wash
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [
+                topRightGlow.withValues(alpha: 0.11),
+                softTint.withValues(alpha: 0.18),
+                Colors.white.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.36, 0.78],
+            ),
+          ),
+        ),
+
+        // 2. Soft decorative orb (top-right)
+        Positioned(
+          top: -36,
+          right: -28,
+          child: Container(
+            width: 126,
+            height: 126,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  topRightGlow.withValues(alpha: 0.14),
+                  topRightGlow.withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // 3. Status-specific geometric ring / arc accent
+        if (status == 'in_progress') ...[
+          Positioned(
+            top: -18,
+            right: -18,
+            child: Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: topRightGlow.withValues(alpha: 0.16),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -34,
+            right: -34,
+            child: Container(
+              width: 132,
+              height: 132,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: topRightGlow.withValues(alpha: 0.09),
+                  width: 1.2,
+                ),
+              ),
+            ),
+          ),
+        ] else if (status == 'completed') ...[
+          Positioned(
+            bottom: -28,
+            left: -24,
+            child: Container(
+              width: 92,
+              height: 92,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: topRightGlow.withValues(alpha: 0.06),
+              ),
+            ),
+          ),
+        ] else if (status == 'cancelled') ...[
+          Positioned(
+            top: 12,
+            right: -12,
+            child: Transform.rotate(
+              angle: -0.35,
+              child: Container(
+                width: 96,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: topRightGlow.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+          ),
+        ] else ...[
+          // Scheduled: subtle Clinigoo-inspired open arc ring
+          Positioned(
+            top: -26,
+            right: -20,
+            child: Container(
+              width: 108,
+              height: 108,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: topRightGlow.withValues(alpha: 0.11),
+                  width: 6,
+                ),
+              ),
+            ),
+          ),
+        ],
+
+        // 4. Delicate watermark icon in the top-right corner
+        Positioned(
+          top: 26,
+          right: 12,
+          child: Icon(
+            watermarkIcon,
+            size: 56,
+            color: accent.withValues(alpha: 0.06),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UtilityIconButton extends StatelessWidget {
+  const _UtilityIconButton({
+    required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 18, color: foregroundColor),
           ),
         ),
       ),

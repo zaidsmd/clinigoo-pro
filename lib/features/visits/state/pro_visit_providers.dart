@@ -13,3 +13,8 @@ final proVisitsProvider = FutureProvider.autoDispose
     .family<ProVisitsPageData, String?>((ref, status) {
   return ref.watch(proVisitRepositoryProvider).fetchVisits(status: status);
 });
+
+final proVisitDetailProvider =
+    FutureProvider.autoDispose.family<ProVisit, int>((ref, visitId) {
+  return ref.watch(proVisitRepositoryProvider).fetchVisitDetail(visitId);
+});

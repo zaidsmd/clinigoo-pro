@@ -10,4 +10,8 @@ abstract final class AppRoutes {
   static const String editProfile = '/profile/edit';
   static const String careRequestDetail = '/care-requests/:id';
   static String careRequestDetailOf(int id) => '/care-requests/$id';
+  static const String visitDetail = '/visits/:id';
+  static String visitDetailOf(int id) => '/visits/$id';
+  static const String visitChat = '/visits/:id/chat';
+  static String visitChatOf(int id) => '/visits/$id/chat';
 }

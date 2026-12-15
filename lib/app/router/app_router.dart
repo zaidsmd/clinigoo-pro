@@ -14,6 +14,8 @@ import '../../features/registration/presentation/professional_registration_scree
 import '../../features/registration/presentation/registration_success_screen.dart';
 import '../../features/registration/presentation/terms_acceptance_screen.dart';
 import '../../features/subscription/presentation/subscription_plans_screen.dart';
+import '../../features/visits/presentation/pro_visit_detail_screen.dart';
+import '../../features/visits/presentation/visit_chat_screen.dart';
 import 'routes.dart';
 
 class _RouterAuthRefreshNotifier extends ChangeNotifier {
@@ -59,7 +61,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (authState is Authenticated) {
         final user = authState.user;
         if (location == AppRoutes.dashboard ||
-            location.startsWith('/care-requests')) {
+            location.startsWith('/care-requests') ||
+            location.startsWith('/visits')) {
           if (!user.emailVerified) {
             return AppRoutes.verifyEmail;
           }
@@ -120,6 +123,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
           return ProCareRequestDetailScreen(careRequestId: id);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.visitDetail,
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+          return ProVisitDetailScreen(visitId: id);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.visitChat,
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+          return VisitChatScreen(visitId: id);
         },
       ),
     ],
