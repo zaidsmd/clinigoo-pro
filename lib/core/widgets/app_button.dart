@@ -17,7 +17,7 @@ class AppButton extends StatelessWidget {
     this.loadingLabel,
     this.isDisabled = false,
     this.icon,
-    this.height = 52,
+    this.height = 54,
     this.expand = true,
   });
 
@@ -87,20 +87,12 @@ class AppButton extends StatelessWidget {
           opacity: _enabled ? 1.0 : 0.6,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  AppColors.primary,
-                  Color(0xFF1AC2E6),
-                  AppColors.primary,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.primaryDark,
+              borderRadius: AppRadius.md,
               boxShadow: _enabled
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.25),
+                        color: AppColors.primaryDark.withValues(alpha: 0.24),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -109,7 +101,7 @@ class AppButton extends StatelessWidget {
             ),
             child: Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.md,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: _enabled ? onPressed : null,
@@ -132,19 +124,19 @@ class AppButton extends StatelessWidget {
             disabledBackgroundColor: AppColors.primaryLight.withValues(alpha: 0.5),
             foregroundColor: AppColors.primaryDark,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           ),
           child: content,
         ),
-      AppButtonVariant.outlined => OutlinedButton(
+      AppButtonVariant.outlined => ElevatedButton(
           onPressed: _enabled ? onPressed : null,
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(
-              color: _enabled ? AppColors.borderStrong : AppColors.border,
-              width: 1.5,
-            ),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryLight,
+            disabledBackgroundColor: AppColors.primaryLight.withValues(alpha: 0.5),
+            foregroundColor: AppColors.primaryDark,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           ),
           child: content,
@@ -152,7 +144,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.text => TextButton(
           onPressed: _enabled ? onPressed : null,
           style: TextButton.styleFrom(
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
           child: content,

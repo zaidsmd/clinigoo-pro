@@ -208,7 +208,7 @@ class _EmailVerificationScreenState
     final email = _resolvedEmail();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),

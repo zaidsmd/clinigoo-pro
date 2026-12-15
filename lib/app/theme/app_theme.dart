@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
@@ -25,14 +26,49 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: Colors.transparent,
       textTheme: AppTextStyles.toTextTheme(),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: AppTextStyles.h4,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryDark,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(64, 54),
+          textStyle: AppTextStyles.buttonLarge,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryDark,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(64, 54),
+          textStyle: AppTextStyles.buttonMedium,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryDark,
+          minimumSize: const Size(64, 54),
+          side: const BorderSide(color: AppColors.borderStrong, width: 1.4),
+          textStyle: AppTextStyles.buttonMedium,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -63,10 +99,11 @@ abstract final class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppColors.surface,
-        elevation: 0,
+        elevation: 2,
+        shadowColor: const Color(0x140E2F3D),
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.md,
-          side: const BorderSide(color: AppColors.border, width: 1),
+          borderRadius: AppRadius.lg,
+          side: BorderSide(color: AppColors.border.withValues(alpha: 0.7), width: 1),
         ),
         margin: EdgeInsets.zero,
       ),

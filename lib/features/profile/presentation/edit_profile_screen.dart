@@ -302,7 +302,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final user = authState is Authenticated ? authState.user : null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Modifier mon profil')),
       body: SafeArea(
         child: SingleChildScrollView(

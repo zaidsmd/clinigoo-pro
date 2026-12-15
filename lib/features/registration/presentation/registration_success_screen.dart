@@ -21,7 +21,7 @@ class RegistrationSuccessScreen extends ConsumerWidget {
     final user = authState is Authenticated ? authState.user : null;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
