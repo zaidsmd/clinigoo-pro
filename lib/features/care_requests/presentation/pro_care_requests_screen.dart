@@ -6,8 +6,11 @@ import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/widgets/clinigoo_ui_components.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
+
+enum _ProRequestTab { nouvelles, offresEnvoyees, urgentes }
 
 class ProCareRequestsScreen extends ConsumerStatefulWidget {
   const ProCareRequestsScreen({super.key});
@@ -18,245 +21,381 @@ class ProCareRequestsScreen extends ConsumerStatefulWidget {
 }
 
 class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
-  String _scope = 'available'; // available | assigned
+  _ProRequestTab _activeTab = _ProRequestTab.nouvelles;
   int? _selectedServiceId;
-  String? _selectedDate;
-  bool _isRefreshing = false;
+  String? _selectedDate; // YYYY-MM-DD
 
   ProCareRequestsFilter get _filter => (
-        scope: _scope,
+        scope: 'available',
         serviceId: _selectedServiceId,
         date: _selectedDate,
       );
 
+  bool get _hasActiveSheetFilters =>
+      _selectedServiceId != null || _selectedDate != null;
+
   Future<void> _refresh() async {
-    if (_isRefreshing) return;
-    setState(() => _isRefreshing = true);
-    try {
-      ref.invalidate(proCareRequestsProvider(_filter));
-      ref.invalidate(proDashboardProvider);
-      await ref
-          .read(proCareRequestsProvider(_filter).future)
-          .then((_) {}, onError: (_) {});
-    } finally {
-      if (mounted) setState(() => _isRefreshing = false);
-    }
+    ref.invalidate(proCareRequestsProvider(_filter));
+    await ref
+        .read(proCareRequestsProvider(_filter).future)
+        .then((_) {}, onError: (_) {});
   }
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final initial = _selectedDate != null
-        ? (DateTime.tryParse(_selectedDate!) ?? now)
-        : now;
-    final picked = await showDatePicker(
+  Future<void> _openFilterSheet(List<ProServiceFilterItem> services) async {
+    int? tempServiceId = _selectedServiceId;
+    String? tempDate = _selectedDate;
+
+    await showModalBottomSheet<void>(
       context: context,
-      initialDate: initial,
-      firstDate: now.subtract(const Duration(days: 30)),
-      lastDate: now.add(const Duration(days: 365)),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              12,
+              AppSpacing.xl,
+              AppSpacing.lg + MediaQuery.paddingOf(ctx).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Text('Filtrer les demandes', style: AppTextStyles.h3),
+                    const Spacer(),
+                    if (tempServiceId != null || tempDate != null)
+                      TextButton(
+                        onPressed: () => setSheetState(() {
+                          tempServiceId = null;
+                          tempDate = null;
+                        }),
+                        child: Text(
+                          'Réinitialiser',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.coralDark,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Date filter
+                Text(
+                  'Date',
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: tempDate != null
+                          ? (DateTime.tryParse(tempDate!) ?? now)
+                          : now,
+                      firstDate: now.subtract(const Duration(days: 7)),
+                      lastDate: now.add(const Duration(days: 365)),
+                    );
+                    if (picked != null) {
+                      final y = picked.year.toString().padLeft(4, '0');
+                      final m = picked.month.toString().padLeft(2, '0');
+                      final d = picked.day.toString().padLeft(2, '0');
+                      setSheetState(() => tempDate = '$y-$m-$d');
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryLight,
+                    foregroundColor: AppColors.primaryDark,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.calendar_today_rounded, size: 17),
+                  label: Text(
+                    tempDate ?? 'Choisir une date',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+
+                if (services.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Service',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _SheetFilterPill(
+                        label: 'Tous',
+                        selected: tempServiceId == null,
+                        onTap: () => setSheetState(() => tempServiceId = null),
+                      ),
+                      for (final s in services)
+                        _SheetFilterPill(
+                          label: s.name,
+                          selected: tempServiceId == s.id,
+                          onTap: () =>
+                              setSheetState(() => tempServiceId = s.id),
+                        ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _selectedServiceId = tempServiceId;
+                      _selectedDate = tempDate;
+                    });
+                    Navigator.of(ctx).pop();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryDark,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: const Text(
+                    'Appliquer les filtres',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
-    if (picked != null) {
-      final y = picked.year.toString().padLeft(4, '0');
-      final m = picked.month.toString().padLeft(2, '0');
-      final d = picked.day.toString().padLeft(2, '0');
-      setState(() => _selectedDate = '$y-$m-$d');
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final requestsAsync = ref.watch(proCareRequestsProvider(_filter));
+    final asyncData = ref.watch(proCareRequestsProvider(_filter));
+    final pageData = asyncData.value;
+    final allItems = pageData?.items ?? const <ProCareRequest>[];
+    final services = pageData?.services ?? const <ProServiceFilterItem>[];
+
+    final nouvellesCount =
+        allItems.where((r) => r.myLatestOffer?.isPending != true).length;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Elevated Filter Header
-        Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x080F172A),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
-          ),
+        // 1. Header: Demandes + count subtitle + Filter squircle icon
+        Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.sm,
             AppSpacing.lg,
             AppSpacing.md,
           ),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Scope toggle
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _ScopeTab(
-                      label: 'Disponibles',
-                      icon: Icons.explore_outlined,
-                      selected: _scope == 'available',
-                      onTap: () => setState(() => _scope = 'available'),
+                    Text(
+                      'Demandes',
+                      style: AppTextStyles.h1.copyWith(
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                    _ScopeTab(
-                      label: 'Mes interventions',
-                      icon: Icons.event_available_outlined,
-                      selected: _scope == 'assigned',
-                      onTap: () => setState(() => _scope = 'assigned'),
+                    const SizedBox(height: 4),
+                    Text(
+                      nouvellesCount == 0
+                          ? 'Aucune nouvelle demande près de vous'
+                          : '$nouvellesCount ${nouvellesCount > 1 ? 'nouvelles demandes' : 'nouvelle demande'} près de vous',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Date filter + Service chips row
-              Row(
+              const SizedBox(width: 10),
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  InkWell(
-                    onTap: _pickDate,
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _selectedDate != null
-                            ? AppColors.primary
-                            : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _selectedDate != null
-                              ? AppColors.primary
-                              : const Color(0xFFE2E8F0),
+                  ClinigooIconButton(
+                    icon: Icons.filter_list_rounded,
+                    onPressed: () => _openFilterSheet(services),
+                    tooltip: 'Filtrer',
+                  ),
+                  if (_hasActiveSheetFilters)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        width: 11,
+                        height: 11,
+                        decoration: BoxDecoration(
+                          color: AppColors.coral,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.calendar_month_rounded,
-                            size: 16,
-                            color: _selectedDate != null
-                                ? Colors.white
-                                : AppColors.primaryDark,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _selectedDate ?? 'Date',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: _selectedDate != null
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (_selectedDate != null) ...[
-                            const SizedBox(width: 5),
-                            GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedDate = null),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                size: 15,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SizedBox(
-                      height: 36,
-                      child: requestsAsync.maybeWhen(
-                        data: (page) => _ServiceChipsRow(
-                          services: page.services,
-                          selectedId: _selectedServiceId,
-                          onSelect: (id) =>
-                              setState(() => _selectedServiceId = id),
-                        ),
-                        orElse: () => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],
           ),
         ),
 
-        // List Body
+        // 2. Horizontal filter pills (shadowless)
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            children: [
+              _TopFilterPill(
+                label: 'Nouvelles',
+                badgeCount: nouvellesCount > 0 ? nouvellesCount : null,
+                selected: _activeTab == _ProRequestTab.nouvelles,
+                onTap: () =>
+                    setState(() => _activeTab = _ProRequestTab.nouvelles),
+              ),
+              const SizedBox(width: 10),
+              _TopFilterPill(
+                label: 'Offres envoyées',
+                selected: _activeTab == _ProRequestTab.offresEnvoyees,
+                onTap: () =>
+                    setState(() => _activeTab = _ProRequestTab.offresEnvoyees),
+              ),
+              const SizedBox(width: 10),
+              _TopFilterPill(
+                label: 'Urgentes',
+                selected: _activeTab == _ProRequestTab.urgentes,
+                onTap: () =>
+                    setState(() => _activeTab = _ProRequestTab.urgentes),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // 3. List of care request cards
         Expanded(
           child: RefreshIndicator(
-            color: AppColors.primary,
+            color: AppColors.primaryDark,
             onRefresh: _refresh,
-            child: requestsAsync.when(
+            child: asyncData.when(
               loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
+                child: CircularProgressIndicator(color: AppColors.primaryDark),
               ),
               error: (err, _) => ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.xl),
                 children: [
-                  const SizedBox(height: 80),
-                  Text(
-                    err.toString(),
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyMedium
-                        .copyWith(color: AppColors.textSecondary),
+                  const SizedBox(height: 60),
+                  Center(
+                    child: Text(
+                      err.toString(),
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _refresh,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primaryLight,
+                        foregroundColor: AppColors.primaryDark,
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Réessayer'),
+                    ),
                   ),
                 ],
               ),
               data: (page) {
-                if (page.items.isEmpty) {
+                final filtered = switch (_activeTab) {
+                  _ProRequestTab.nouvelles => page.items,
+                  _ProRequestTab.offresEnvoyees => page.items
+                      .where((r) => r.myLatestOffer?.isPending == true)
+                      .toList(),
+                  _ProRequestTab.urgentes =>
+                      page.items.where((r) => r.urgent).toList(),
+                };
+
+                if (filtered.isEmpty) {
                   return ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    padding: const EdgeInsets.fromLTRB(32, 72, 32, 112),
                     children: [
-                      const SizedBox(height: 60),
                       Center(
                         child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer
-                                .withValues(alpha: 0.45),
+                          width: 84,
+                          height: 84,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFD9F1F6),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
-                            Icons.medical_information_rounded,
+                            Icons.inbox_outlined,
                             size: 36,
                             color: AppColors.primaryDark,
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: 18),
                       Text(
-                        _scope == 'available'
-                            ? 'Aucune demande disponible'
-                            : 'Aucune intervention assignée',
+                        'Aucune demande trouvée',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.h3
-                            .copyWith(fontWeight: FontWeight.w800),
+                        style: AppTextStyles.h3.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
-                        _scope == 'available'
-                            ? 'Les nouvelles demandes correspondant à vos prestations apparaîtront ici.'
-                            : 'Acceptez une demande ou envoyez une offre pour planifier vos interventions.',
+                        'Aucune demande ne correspond à vos critères pour le moment. Tirez vers le bas pour actualiser.',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.bodySmall
-                            .copyWith(color: AppColors.textSecondary),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.45,
+                        ),
                       ),
                     ],
                   );
@@ -266,21 +405,20 @@ class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
-                    AppSpacing.md,
+                    4,
                     AppSpacing.lg,
-                    AppSpacing.xxl,
+                    112,
                   ),
-                  itemCount: page.items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 14),
                   itemBuilder: (context, index) {
-                    final req = page.items[index];
-                    return _CareRequestCard(
+                    final req = filtered[index];
+                    return _ProRequestCard(
                       request: req,
-                      onTap: () async {
+                      onOpenDetail: () async {
                         await context
                             .push(AppRoutes.careRequestDetailOf(req.id));
-                        ref.invalidate(proCareRequestsProvider(_filter));
-                        ref.invalidate(proDashboardProvider);
+                        if (mounted) _refresh();
                       },
                     );
                   },
@@ -294,103 +432,74 @@ class _ProCareRequestsScreenState extends ConsumerState<ProCareRequestsScreen> {
   }
 }
 
-class _ScopeTab extends StatelessWidget {
-  const _ScopeTab({
+class _TopFilterPill extends StatelessWidget {
+  const _TopFilterPill({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
+    this.badgeCount,
   });
 
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+  final int? badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: selected
-                ? const [
-                    BoxShadow(
-                      color: Color(0x140F172A),
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color:
-                    selected ? AppColors.primaryDark : AppColors.textSecondary,
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryDark
+              : Colors.white.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(999),
+          border: selected
+              ? null
+              : Border.all(color: const Color(0xFFDCEEF2), width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: selected ? Colors.white : AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: AppTextStyles.labelMedium.copyWith(
-                  color: selected
-                      ? AppColors.primaryDark
-                      : AppColors.textSecondary,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+            if (badgeCount != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.coral,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$badgeCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
                 ),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ServiceChipsRow extends StatelessWidget {
-  const _ServiceChipsRow({
-    required this.services,
-    required this.selectedId,
-    required this.onSelect,
-  });
-
-  final List<ProServiceFilterItem> services;
-  final int? selectedId;
-  final ValueChanged<int?> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        _FilterChip(
-          label: 'Tous services',
-          selected: selectedId == null,
-          onTap: () => onSelect(null),
-        ),
-        for (final s in services) ...[
-          const SizedBox(width: 6),
-          _FilterChip(
-            label: s.name,
-            selected: selectedId == s.id,
-            onTap: () => onSelect(selectedId == s.id ? null : s.id),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+class _SheetFilterPill extends StatelessWidget {
+  const _SheetFilterPill({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -404,20 +513,16 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AppColors.primary : const Color(0xFFE2E8F0),
-          ),
+          color: selected ? AppColors.primaryDark : AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
-          style: AppTextStyles.labelSmall.copyWith(
-            color: selected ? Colors.white : AppColors.textPrimary,
+          style: AppTextStyles.bodySmall.copyWith(
+            color: selected ? Colors.white : AppColors.primaryDark,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -426,294 +531,318 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _CareRequestCard extends StatelessWidget {
-  const _CareRequestCard({required this.request, required this.onTap});
-
-  final ProCareRequest request;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final offer = request.myLatestOffer;
-    final accentColor = request.isAssignedToMe
-        ? AppColors.success
-        : request.urgent
-            ? const Color(0xFFF59E0B)
-            : AppColors.primary;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: request.urgent
-                ? const Color(0xFFFCD34D)
-                : const Color(0xFFE5E7EB),
-            width: request.urgent ? 1.4 : 1,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A0F172A),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(width: 4.5, color: accentColor),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header row: icon + title + price pill
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: accentColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                request.isAssignedToMe
-                                    ? Icons.event_available_rounded
-                                    : request.urgent
-                                        ? Icons.bolt_rounded
-                                        : Icons.medical_services_rounded,
-                                color: accentColor,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    request.serviceName,
-                                    style: AppTextStyles.h4.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    request.reference,
-                                    style: AppTextStyles.labelSmall.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDFA),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: const Color(0xFF99F6E4),
-                                ),
-                              ),
-                              child: Text(
-                                '${request.displayPrice.round()} MAD',
-                                style: AppTextStyles.labelMedium.copyWith(
-                                  color: const Color(0xFF0F766E),
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Patient + City + Date chips
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            _MetaPill(
-                              icon: Icons.person_outline_rounded,
-                              text: request.patientName,
-                            ),
-                            if (request.city != null &&
-                                request.city!.isNotEmpty)
-                              _MetaPill(
-                                icon: Icons.location_on_outlined,
-                                text: request.city!,
-                              ),
-                            _MetaPill(
-                              icon: Icons.calendar_today_rounded,
-                              text:
-                                  '${request.date ?? "Date flexible"}${request.time != null ? " • ${request.time}" : ""}',
-                              highlight: true,
-                            ),
-                          ],
-                        ),
-
-                        if (request.description != null &&
-                            request.description!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            request.description!.trim(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 12),
-                        const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                        const SizedBox(height: 10),
-
-                        // Footer: status pill + CTA
-                        Row(
-                          children: [
-                            if (request.isAssignedToMe)
-                              _StatusPill(
-                                text: 'Programmée',
-                                bg: AppColors.successContainer,
-                                fg: AppColors.success,
-                              )
-                            else if (offer != null && offer.isPending)
-                              _StatusPill(
-                                text:
-                                    'Offre envoyée (${offer.proposedPrice.round()} MAD)',
-                                bg: const Color(0xFFE0F2FE),
-                                fg: const Color(0xFF0369A1),
-                              )
-                            else if (offer != null && offer.isRefused)
-                              const _StatusPill(
-                                text: 'Offre refusée • Re-proposer',
-                                bg: Color(0xFFFEE2E2),
-                                fg: Color(0xFFB91C1C),
-                              )
-                            else if (request.urgent)
-                              const _StatusPill(
-                                text: 'Demande urgente',
-                                bg: Color(0xFFFEF3C7),
-                                fg: Color(0xFFB45309),
-                              )
-                            else
-                              const _StatusPill(
-                                text: 'Disponible',
-                                bg: Color(0xFFF1F5F9),
-                                fg: Color(0xFF475569),
-                              ),
-                            const Spacer(),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Détails',
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.primaryDark,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 14,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaPill extends StatelessWidget {
-  const _MetaPill({
-    required this.icon,
-    required this.text,
-    this.highlight = false,
+class _ProRequestCard extends StatelessWidget {
+  const _ProRequestCard({
+    required this.request,
+    required this.onOpenDetail,
   });
 
-  final IconData icon;
-  final String text;
-  final bool highlight;
+  final ProCareRequest request;
+  final VoidCallback onOpenDetail;
+
+  String _relativeTime(DateTime? createdAt) {
+    if (createdAt == null) return '';
+    final diff = DateTime.now().difference(createdAt);
+    if (diff.inMinutes < 1) return "à l'instant";
+    if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
+    if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
+    return 'il y a ${diff.inDays} j';
+  }
+
+  String _genderAge() {
+    final g = (request.patientGender ?? '').trim().toLowerCase();
+    final genderLabel = switch (g) {
+      'male' || 'm' || 'homme' || 'masculin' => 'Homme',
+      'female' || 'f' || 'femme' || 'féminin' || 'feminin' => 'Femme',
+      _ => null,
+    };
+    final parts = <String>[
+      ?genderLabel,
+      if (request.patientAge != null) '${request.patientAge} ans',
+    ];
+    return parts.join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasPendingOffer = request.myLatestOffer?.isPending == true;
+    final (Color dotColor, String statusLabel) = hasPendingOffer
+        ? (const Color(0xFF059669), 'OFFRE ENVOYÉE')
+        : request.urgent
+            ? (AppColors.coralDark, 'URGENT')
+            : (AppColors.primaryDark, 'NOUVELLE');
+
+    final relTime = _relativeTime(request.createdAt);
+    final refLine = [
+      request.reference,
+      if (relTime.isNotEmpty) relTime,
+    ].join(' · ');
+    final dateTimeLabel = [
+      if (request.date != null && request.date!.trim().isNotEmpty)
+        request.date!.trim()
+      else if (request.urgent)
+        "Aujourd'hui",
+      if (request.time != null && request.time!.trim().isNotEmpty)
+        request.time!.trim(),
+    ].join(' ');
+    final genderAge = _genderAge();
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: highlight
-            ? AppColors.primaryContainer.withValues(alpha: 0.45)
-            : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 13,
-            color: highlight ? AppColors.primaryDark : AppColors.textSecondary,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: AppTextStyles.labelSmall.copyWith(
-              color: highlight ? AppColors.primaryDark : AppColors.textPrimary,
-              fontWeight: highlight ? FontWeight.w700 : FontWeight.w600,
-            ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0B0E2F3D),
+            blurRadius: 20,
+            offset: Offset(0, 6),
           ),
         ],
       ),
-    );
-  }
-}
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onOpenDetail,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Top status dot + reference & relative time
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        color: dotColor,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      refLine,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.text, required this.bg, required this.fg});
+                // 2. Service Title + Price
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        request.serviceName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.h4.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${request.displayPrice.round()} DH',
+                      style: AppTextStyles.h4.copyWith(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
 
-  final String text;
-  final Color bg;
-  final Color fg;
+                // 3. Inline meta row: clock + date/time, pin + city, gender/age
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (dateTimeLabel.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 14.5,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            dateTimeLabel,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (request.city != null &&
+                        request.city!.trim().isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            request.city!.trim(),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (genderAge.isNotEmpty)
+                      Text(
+                        genderAge,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: fg,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+                // 4. Action buttons (borderless — no outline buttons)
+                if (hasPendingOffer)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Text(
+                            'En attente du patient',
+                            style: TextStyle(
+                              color: Color(0xFF047857),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton.tonal(
+                        onPressed: onOpenDetail,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryLight,
+                          foregroundColor: AppColors.primaryDark,
+                          minimumSize: const Size(110, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Détails',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (request.urgent)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: onOpenDetail,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primaryDark,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'Faire une offre',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed: onOpenDetail,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primaryLight,
+                            foregroundColor: AppColors.primaryDark,
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Détails',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: onOpenDetail,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primaryDark,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Faire une offre',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

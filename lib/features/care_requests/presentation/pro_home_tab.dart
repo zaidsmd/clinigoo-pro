@@ -1,16 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/models/auth_user.dart';
-import '../../../core/widgets/profile_avatar.dart';
+import '../../../core/utils/avatar_url.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
 
+/// Professional home dashboard matching the Clinigoo Pro brand design.
 class ProHomeTab extends ConsumerWidget {
   const ProHomeTab({
     super.key,
@@ -21,465 +25,412 @@ class ProHomeTab extends ConsumerWidget {
   final AuthUser user;
   final VoidCallback onOpenCareRequests;
 
-  String _formatMad(double amount) {
-    final rounded = amount.round();
-    final str = rounded.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write(' ');
-      }
-      buffer.write(str[i]);
-    }
-    return '${buffer.toString()} MAD';
-  }
+  static const _weekdaysFr = <String>[
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+    'Dimanche',
+  ];
+
+  static const _shortMonthsFr = <String>[
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juil.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.',
+  ];
 
   String _initials(String name) {
     final parts = name
         .trim()
         .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
+        .where((p) => p.isNotEmpty)
         .toList();
     if (parts.isEmpty) return 'P';
     if (parts.length == 1) return parts.first[0].toUpperCase();
-    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  String _todayLabel() {
+    final now = DateTime.now();
+    final day = _weekdaysFr[now.weekday - 1];
+    final month = _shortMonthsFr[now.month - 1];
+    return '$day ${now.day} $month';
+  }
+
+  String _formatAmount(double value) {
+    final rounded = value.round().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < rounded.length; i++) {
+      final posFromRight = rounded.length - i;
+      if (i > 0 && posFromRight % 3 == 0) buf.write(' ');
+      buf.write(rounded[i]);
+    }
+    return '${buf.toString()} DH';
+  }
+
+  Future<void> _openMaps(ProCareRequest req) async {
+    Uri? uri;
+    if (req.latitude != null && req.longitude != null) {
+      uri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${req.latitude},${req.longitude}',
+      );
+    } else {
+      final query = [req.addressLine, req.city]
+          .where((e) => e != null && e.trim().isNotEmpty)
+          .join(', ');
+      if (query.isNotEmpty) {
+        uri = Uri.parse(
+          'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}',
+        );
+      }
+    }
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dashboardAsync = ref.watch(proDashboardProvider);
+    final dashAsync = ref.watch(proDashboardProvider);
+    final displayName = user.lastName.trim().isNotEmpty
+        ? 'Dr ${user.lastName.trim()}'
+        : (user.firstName.trim().isNotEmpty
+            ? user.firstName.trim()
+            : 'Professionnel');
+    final avatarUrl = resolveAvatarUrl(user.avatarUrl);
+    final subtitleParts = <String>[
+      _todayLabel(),
+      if (user.city != null && user.city!.trim().isNotEmpty) user.city!.trim(),
+    ];
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: AppColors.primaryDark,
       onRefresh: () async {
         ref.invalidate(proDashboardProvider);
         await ref
             .read(proDashboardProvider.future)
             .then((_) {}, onError: (_) {});
       },
-      child: dashboardAsync.when(
+      child: dashAsync.when(
         loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(color: AppColors.primaryDark),
         ),
         error: (err, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.xl),
           children: [
-            const SizedBox(height: 80),
+            const SizedBox(height: 60),
             Container(
-              width: 72,
-              height: 72,
+              padding: const EdgeInsets.all(AppSpacing.xl),
               decoration: BoxDecoration(
-                color: AppColors.errorContainer.withValues(alpha: 0.6),
-                shape: BoxShape.circle,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A0E2F3D),
+                    blurRadius: 20,
+                    offset: Offset(0, 6),
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.cloud_off_rounded,
-                size: 36,
-                color: AppColors.errorDark,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              err.toString(),
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
+              child: Column(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: const BoxDecoration(
+                      color: AppColors.errorContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.cloud_off_rounded,
+                      color: AppColors.errorDark,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Impossible de charger le tableau de bord',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.h4.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    err.toString(),
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => ref.invalidate(proDashboardProvider),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryDark,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Réessayer'),
+                  ),
+                ],
               ),
             ),
           ],
         ),
         data: (data) {
-          final greetingName = user.firstName.isNotEmpty
-              ? user.firstName
-              : 'Docteur';
+          final nextVisit = data.upcomingCareRequests.isNotEmpty
+              ? data.upcomingCareRequests.first
+              : null;
 
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.md,
+              AppSpacing.sm,
               AppSpacing.lg,
-              AppSpacing.xxl,
+              112,
             ),
             children: [
-              // Premium Hero Card (Greeting + Monthly Revenue)
-              Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF007796),
-                      Color(0xFF00A8CC),
-                      Color(0xFF1AC2E6),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0089A8).withValues(alpha: 0.28),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Stack(
-                    children: [
-                      // Soft ambient circles
-                      Positioned(
-                        top: -32,
-                        right: -28,
-                        child: Container(
-                          width: 130,
-                          height: 130,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.12),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: -44,
-                        left: -20,
-                        child: Container(
-                          width: 110,
-                          height: 110,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.4,
-                                      ),
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: ProfileAvatar(
-                                    avatarUrl: user.avatarUrl,
-                                    initials: _initials(
-                                      user.fullName.isNotEmpty
-                                          ? user.fullName
-                                          : greetingName,
-                                    ),
-                                    radius: 24,
-                                    backgroundColor: Colors.white.withValues(
-                                      alpha: 0.22,
-                                    ),
-                                    initialsStyle: AppTextStyles.h4.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Bonjour, $greetingName',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.h3.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        user.professionName ??
-                                            'Professionnel de santé',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.bodySmall.copyWith(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.88,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (user.subscriptionPlanName != null)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.workspace_premium_rounded,
-                                          size: 14,
-                                          color: Color(0xFFFDE68A),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          user.subscriptionPlanName!,
-                                          style: AppTextStyles.labelSmall
-                                              .copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-
-                            // Frosted Monthly Revenue Strip
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.24),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.account_balance_wallet_rounded,
-                                      color: Color(0xFF0089A8),
-                                      size: 22,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Revenus du mois',
-                                          style: AppTextStyles.labelSmall
-                                              .copyWith(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.88,
-                                                ),
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          _formatMad(data.monthlyRevenue),
-                                          style: AppTextStyles.h2.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: -0.4,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.22,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.trending_up_rounded,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // 1. Upcoming Care Requests — hidden completely if none
-              if (data.upcomingCareRequests.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Interventions à venir',
-                  count: data.upcomingCareRequests.length,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 162,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    itemCount: data.upcomingCareRequests.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final req = data.upcomingCareRequests[index];
-                      return _UpcomingCard(
-                        request: req,
-                        initials: _initials(req.patientName),
-                        onTap: () =>
-                            context.push(AppRoutes.careRequestDetailOf(req.id)),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-              ],
-
-              // 2. Recap KPI Cards (Demandes du jour & Demandes en attente)
+              // 1. Header: Squircle avatar + Greeting/Date/City + Disponible pill
               Row(
                 children: [
-                  Expanded(
-                    child: _KpiMiniCard(
-                      label: 'Demandes du jour',
-                      value: '${data.todayRequests}',
-                      icon: Icons.today_rounded,
-                      accentColor: const Color(0xFF0284C7),
-                      softBg: const Color(0xFFE0F2FE),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryDark,
+                      borderRadius: BorderRadius.circular(15),
                     ),
+                    clipBehavior: Clip.antiAlias,
+                    alignment: Alignment.center,
+                    child: avatarUrl != null
+                        ? Image.network(
+                            avatarUrl,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Text(
+                              _initials(user.fullName),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            _initials(user.fullName),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _KpiMiniCard(
-                      label: 'Demandes en attente',
-                      value: '${data.pendingRequests}',
-                      icon: Icons.hourglass_top_rounded,
-                      accentColor: const Color(0xFFD97706),
-                      softBg: const Color(0xFFFEF3C7),
-                      showArrow: true,
-                      onTap: onOpenCareRequests,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bonjour $displayName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.h3.copyWith(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitleParts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0D0E2F3D),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF10B981),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Disponible',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: 18),
 
-              // 3. Recent Care Requests
+              // 2. 3-Column KPI Stat Cards
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: "Visites\naujourd'hui",
+                      value: '${data.visitsToday}',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Offres\nenvoyées',
+                      value: '${data.offersSent}',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Note moyenne',
+                      value: data.averageRating != null
+                          ? data.averageRating!.toStringAsFixed(1).replaceAll('.', ',')
+                          : '—',
+                      showStar: true,
+                    ),
+                  ),
+                ],
+              ),
+
+              // 3. Prochaine visite Hero Card (only when there is an upcoming visit)
+              if (nextVisit != null) ...[
+                const SizedBox(height: 18),
+                _NextVisitHeroCard(
+                  request: nextVisit,
+                  onDirections: () => _openMaps(nextVisit),
+                  onOpenVisit: () {
+                    if (nextVisit.visitId != null) {
+                      context.push(AppRoutes.visitDetailOf(nextVisit.visitId!));
+                    } else {
+                      context.push(AppRoutes.careRequestDetailOf(nextVisit.id));
+                    }
+                  },
+                ),
+              ],
+              const SizedBox(height: 22),
+
+              // 4. Nouvelles demandes section
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Demandes récentes',
+                    'Nouvelles demandes',
                     style: AppTextStyles.h3.copyWith(
+                      fontSize: 17.5,
                       fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  InkWell(
+                  GestureDetector(
                     onTap: onOpenCareRequests,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Voir tout',
-                            style: AppTextStyles.labelMedium.copyWith(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 12,
-                            color: AppColors.primaryDark,
-                          ),
-                        ],
+                    child: Text(
+                      'Tout voir',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 12),
+
               if (data.recentCareRequests.isEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 32,
-                    horizontal: AppSpacing.lg,
+                    vertical: 26,
+                    horizontal: 20,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A0E2F3D),
+                        blurRadius: 18,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: [
                       Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryContainer.withValues(
-                            alpha: 0.45,
-                          ),
+                        width: 52,
+                        height: 52,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryLight,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.inbox_rounded,
-                          size: 28,
+                          Icons.inbox_outlined,
+                          size: 26,
                           color: AppColors.primaryDark,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 10),
                       Text(
-                        'Aucune demande récente',
+                        'Aucune nouvelle demande',
                         style: AppTextStyles.h4.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Les nouvelles demandes correspondant à vos prestations apparaîtront ici.',
+                        'Les nouvelles demandes correspondant à vos soins apparaîtront ici.',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
@@ -489,14 +440,26 @@ class ProHomeTab extends ConsumerWidget {
                   ),
                 )
               else
-                for (final req in data.recentCareRequests) ...[
-                  _RecentRequestTile(
-                    request: req,
-                    onTap: () =>
-                        context.push(AppRoutes.careRequestDetailOf(req.id)),
-                  ),
-                  const SizedBox(height: 10),
-                ],
+                ...data.recentCareRequests.take(3).map(
+                      (req) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _NewRequestCard(
+                          request: req,
+                          onView: () =>
+                              context.push(AppRoutes.careRequestDetailOf(req.id)),
+                          onOffer: () =>
+                              context.push(AppRoutes.careRequestDetailOf(req.id)),
+                        ),
+                      ),
+                    ),
+
+              const SizedBox(height: 8),
+
+              // 5. Cette semaine — 7-day revenue bar chart card
+              _WeeklyRevenueCard(
+                totalLabel: _formatAmount(data.weeklyRevenue),
+                bars: data.weeklyBars,
+              ),
             ],
           );
         },
@@ -505,481 +468,548 @@ class ProHomeTab extends ConsumerWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.count});
-
-  final String title;
-  final int? count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          title,
-          style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w800),
-        ),
-        if (count != null) ...[
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '$count',
-              style: AppTextStyles.labelSmall.copyWith(
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard({
-    required this.request,
-    required this.initials,
-    required this.onTap,
-  });
-
-  final ProCareRequest request;
-  final String initials;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 265,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.28),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0089A8).withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Row(
-            children: [
-              Container(width: 5, color: AppColors.primary),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.successContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 12,
-                                  color: AppColors.success,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Programmée',
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.success,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 10.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryContainer.withValues(
-                                alpha: 0.5,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${request.displayPrice.round()} MAD',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 17,
-                            backgroundColor: const Color(0xFFE0F7FA),
-                            child: Text(
-                              initials,
-                              style: const TextStyle(
-                                color: Color(0xFF007796),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  request.serviceName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.h4.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  '${request.patientName}${request.city != null && request.city!.isNotEmpty ? " • ${request.city}" : ""}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.calendar_today_rounded,
-                              size: 13,
-                              color: AppColors.primaryDark,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${request.date ?? "À convenir"}${request.time != null ? " à ${request.time}" : ""}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _KpiMiniCard extends StatelessWidget {
-  const _KpiMiniCard({
+class _StatCard extends StatelessWidget {
+  const _StatCard({
     required this.label,
     required this.value,
-    required this.icon,
-    required this.accentColor,
-    required this.softBg,
-    this.showArrow = false,
-    this.onTap,
+    this.showStar = false,
   });
 
   final String label;
   final String value;
-  final IconData icon;
-  final Color accentColor;
-  final Color softBg;
-  final bool showArrow;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x080F172A),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: softBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: accentColor, size: 21),
-                ),
-                const Spacer(),
-                if (showArrow)
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: accentColor,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              value,
-              style: AppTextStyles.h1.copyWith(
-                fontWeight: FontWeight.w900,
-                fontSize: 28,
-                height: 1.0,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.labelSmall.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RecentRequestTile extends StatelessWidget {
-  const _RecentRequestTile({required this.request, required this.onTap});
-
-  final ProCareRequest request;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final offer = request.myLatestOffer;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x060F172A),
-              blurRadius: 10,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: request.isAssignedToMe
-                    ? AppColors.successContainer
-                    : request.urgent
-                    ? const Color(0xFFFEF3C7)
-                    : AppColors.primaryContainer.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                request.isAssignedToMe
-                    ? Icons.event_available_rounded
-                    : request.urgent
-                    ? Icons.bolt_rounded
-                    : Icons.medical_services_rounded,
-                color: request.isAssignedToMe
-                    ? AppColors.success
-                    : request.urgent
-                    ? const Color(0xFFD97706)
-                    : AppColors.primaryDark,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          request.serviceName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.h4.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${request.displayPrice.round()} MAD',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: const Color(0xFF0F766E),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${request.patientName}${request.city != null && request.city!.isNotEmpty ? " • ${request.city}" : ""}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.schedule_rounded,
-                        size: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${request.date ?? "Date flexible"}${request.time != null ? " • ${request.time}" : ""}',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (request.isAssignedToMe)
-                        _MiniBadge(
-                          label: 'Assignée',
-                          bg: AppColors.successContainer,
-                          fg: AppColors.success,
-                        )
-                      else if (offer != null && offer.isPending)
-                        const _MiniBadge(
-                          label: 'Offre envoyée',
-                          bg: Color(0xFFE0F2FE),
-                          fg: Color(0xFF0369A1),
-                        )
-                      else if (offer != null && offer.isRefused)
-                        const _MiniBadge(
-                          label: 'Offre refusée',
-                          bg: Color(0xFFFEE2E2),
-                          fg: Color(0xFFB91C1C),
-                        )
-                      else if (request.urgent)
-                        const _MiniBadge(
-                          label: 'Urgent',
-                          bg: Color(0xFFFEF3C7),
-                          fg: Color(0xFFB45309),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniBadge extends StatelessWidget {
-  const _MiniBadge({required this.label, required this.bg, required this.fg});
-
-  final String label;
-  final Color bg;
-  final Color fg;
+  final bool showStar;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      height: 102,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A0E2F3D),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: fg,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                value,
+                style: AppTextStyles.h2.copyWith(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  height: 1.0,
+                ),
+              ),
+              if (showStar) ...[
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.star_rounded,
+                  size: 19,
+                  color: AppColors.textPrimary,
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextVisitHeroCard extends StatelessWidget {
+  const _NextVisitHeroCard({
+    required this.request,
+    required this.onDirections,
+    required this.onOpenVisit,
+  });
+
+  final ProCareRequest request;
+  final VoidCallback onDirections;
+  final VoidCallback onOpenVisit;
+
+  @override
+  Widget build(BuildContext context) {
+    final timePrefix = (request.time != null && request.time!.trim().isNotEmpty)
+        ? '${request.time!.trim()} · '
+        : '';
+    final locationParts = <String>[
+      request.patientName,
+      if (request.addressLine != null && request.addressLine!.trim().isNotEmpty)
+        request.addressLine!.trim(),
+      if (request.city != null && request.city!.trim().isNotEmpty)
+        request.city!.trim(),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A7D99), Color(0xFF086B84)],
         ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0A7D99).withValues(alpha: 0.28),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            top: -40,
+            right: -34,
+            child: IgnorePointer(
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    width: 22,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top row: Prochaine visite pill + date/status
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'Prochaine visite',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (request.date != null && request.date!.trim().isNotEmpty)
+                      Text(
+                        request.date!.trim(),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Hero title: time · service
+                Text(
+                  '$timePrefix${request.serviceName}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.h3.copyWith(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 5),
+
+                // Patient + Address subtitle
+                Text(
+                  locationParts.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Two borderless action buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: onDirections,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Itinéraire',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: onOpenVisit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.primaryDark,
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Voir la visite',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewRequestCard extends StatelessWidget {
+  const _NewRequestCard({
+    required this.request,
+    required this.onView,
+    required this.onOffer,
+  });
+
+  final ProCareRequest request;
+  final VoidCallback onView;
+  final VoidCallback onOffer;
+
+  @override
+  Widget build(BuildContext context) {
+    final metaParts = <String>[
+      if (request.date != null && request.date!.trim().isNotEmpty)
+        request.date!.trim(),
+      if (request.time != null && request.time!.trim().isNotEmpty)
+        request.time!.trim(),
+      if (request.city != null && request.city!.trim().isNotEmpty)
+        request.city!.trim(),
+    ];
+    final desc = (request.description != null &&
+            request.description!.trim().isNotEmpty)
+        ? request.description!.trim()
+        : (request.notes != null && request.notes!.trim().isNotEmpty)
+            ? request.notes!.trim()
+            : null;
+    final hasPendingOffer = request.myLatestOffer?.isPending == true;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0B0E2F3D),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Title + Urgent/Price badge
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  request.serviceName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.h4.copyWith(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (request.urgent)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEECEE),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Urgent',
+                    style: TextStyle(
+                      color: AppColors.coralDark,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${request.displayPrice.round()} DH',
+                    style: const TextStyle(
+                      color: AppColors.primaryDark,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (metaParts.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              metaParts.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+          ],
+          if (desc != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              desc,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textPrimary.withValues(alpha: 0.85),
+                fontSize: 13.5,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+
+          // Action row (borderless tonal + primary)
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: onView,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryLight,
+                    foregroundColor: AppColors.primaryDark,
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Voir',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ),
+              if (!hasPendingOffer) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: onOffer,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryDark,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Faire une offre',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeeklyRevenueCard extends StatelessWidget {
+  const _WeeklyRevenueCard({
+    required this.totalLabel,
+    required this.bars,
+  });
+
+  final String totalLabel;
+  final List<double> bars;
+
+  static const _dayLabels = <String>[
+    'Lun',
+    'Mar',
+    'Mer',
+    'Jeu',
+    'Ven',
+    'Sam',
+    'Dim',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final maxVal = bars.fold<double>(0, math.max);
+    final todayIdx = DateTime.now().weekday - 1; // 0=Mon..6=Sun
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A0E2F3D),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Cette semaine',
+                style: AppTextStyles.h4.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                totalLabel,
+                style: AppTextStyles.h4.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 78,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(7, (i) {
+                final amount = i < bars.length ? bars[i] : 0.0;
+                final ratio = maxVal > 0 ? (amount / maxVal) : 0.0;
+                final barHeight = amount > 0
+                    ? (16.0 + ratio * 38.0).clamp(16.0, 54.0)
+                    : 5.0;
+                final isHighlighted =
+                    amount > 0 && (i == todayIdx || ratio >= 0.65);
+
+                return Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        width: 28,
+                        height: barHeight,
+                        decoration: BoxDecoration(
+                          color: amount == 0
+                              ? const Color(0xFFE3F5F9)
+                              : isHighlighted
+                                  ? AppColors.primary
+                                  : const Color(0xFFD2EEF4),
+                          borderRadius: BorderRadius.circular(
+                            amount == 0 ? 999 : 8,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _dayLabels[i],
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ),
+          ),
+        ],
       ),
     );
   }

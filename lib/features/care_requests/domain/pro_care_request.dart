@@ -128,6 +128,9 @@ class ProCareRequest {
     this.documents = const [],
     this.myLatestOffer,
     this.myOffers = const [],
+    this.visitId,
+    this.visitStatus,
+    this.unreadMessagesCount = 0,
     this.createdAt,
   });
 
@@ -164,7 +167,16 @@ class ProCareRequest {
   final List<ProCareRequestDocument> documents;
   final ProCareRequestOffer? myLatestOffer;
   final List<ProCareRequestOffer> myOffers;
+  final int? visitId;
+  final String? visitStatus;
+  final int unreadMessagesCount;
   final DateTime? createdAt;
+
+  bool get hasUnreadMessages => unreadMessagesCount > 0;
+  String get effectiveVisitStatus => visitStatus ?? status;
+  bool get isVisitClosed =>
+      effectiveVisitStatus == 'completed' ||
+      effectiveVisitStatus == 'cancelled';
 
   factory ProCareRequest.fromJson(Map<String, dynamic> json) {
     final service = json['service'] as Map<String, dynamic>?;
@@ -220,6 +232,10 @@ class ProCareRequest {
           .whereType<Map<String, dynamic>>()
           .map(ProCareRequestOffer.fromJson)
           .toList(),
+      visitId: int.tryParse(json['visit_id']?.toString() ?? ''),
+      visitStatus: json['visit_status']?.toString(),
+      unreadMessagesCount:
+          int.tryParse(json['unread_messages_count']?.toString() ?? '0') ?? 0,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
@@ -247,6 +263,11 @@ class ProDashboardData {
     required this.monthlyRevenue,
     required this.todayRequests,
     required this.pendingRequests,
+    this.visitsToday = 0,
+    this.offersSent = 0,
+    this.averageRating,
+    this.weeklyRevenue = 0,
+    this.weeklyBars = const [0, 0, 0, 0, 0, 0, 0],
     required this.recentCareRequests,
     required this.services,
   });
@@ -255,6 +276,11 @@ class ProDashboardData {
   final double monthlyRevenue;
   final int todayRequests;
   final int pendingRequests;
+  final int visitsToday;
+  final int offersSent;
+  final double? averageRating;
+  final double weeklyRevenue;
+  final List<double> weeklyBars;
   final List<ProCareRequest> recentCareRequests;
   final List<ProServiceFilterItem> services;
 
@@ -273,6 +299,13 @@ class ProDashboardData {
         .map(ProServiceFilterItem.fromJson)
         .toList();
 
+    final rawBars = stats['weekly_bars'] as List<dynamic>? ?? const [];
+    final bars = rawBars.length == 7
+        ? rawBars
+            .map((e) => double.tryParse(e?.toString() ?? '0') ?? 0.0)
+            .toList()
+        : const <double>[0, 0, 0, 0, 0, 0, 0];
+
     return ProDashboardData(
       upcomingCareRequests: upcoming,
       monthlyRevenue:
@@ -281,6 +314,16 @@ class ProDashboardData {
           int.tryParse(stats['today_requests']?.toString() ?? '0') ?? 0,
       pendingRequests:
           int.tryParse(stats['pending_requests']?.toString() ?? '0') ?? 0,
+      visitsToday:
+          int.tryParse(stats['visits_today']?.toString() ?? '0') ?? 0,
+      offersSent:
+          int.tryParse(stats['offers_sent']?.toString() ?? '0') ?? 0,
+      averageRating: stats['average_rating'] != null
+          ? double.tryParse(stats['average_rating'].toString())
+          : null,
+      weeklyRevenue:
+          double.tryParse(stats['weekly_revenue']?.toString() ?? '0') ?? 0,
+      weeklyBars: bars,
       recentCareRequests: recent,
       services: services,
     );

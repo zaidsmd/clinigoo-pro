@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/config/app_config.dart';
+import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -28,12 +29,103 @@ class _ProCareRequestDetailScreenState
     extends ConsumerState<ProCareRequestDetailScreen> {
   bool _accepting = false;
   bool _sendingOffer = false;
+  bool _updatingVisitStatus = false;
 
   Future<void> _refresh() async {
     ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
     await ref
         .read(proCareRequestDetailProvider(widget.careRequestId).future)
         .then((_) {}, onError: (_) {});
+  }
+
+  Future<void> _openChat(ProCareRequest req) async {
+    final visitId = req.visitId;
+    if (visitId == null) return;
+    await context.push(AppRoutes.visitChatOf(visitId));
+    if (!mounted) return;
+    ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+    ref.invalidate(proVisitsProvider);
+    ref.invalidate(proDashboardProvider);
+    ref.invalidate(proCareRequestsProvider);
+  }
+
+  Future<void> _updateVisitStatus(ProCareRequest req, String newStatus) async {
+    final visitId = req.visitId;
+    if (visitId == null) return;
+
+    final (title, body, confirmLabel, confirmColor) = switch (newStatus) {
+      'in_progress' => (
+          'Démarrer la visite ?',
+          'Le statut passera à "En cours" pour ${req.patientName}.',
+          'Démarrer',
+          AppColors.primaryDark,
+        ),
+      'completed' => (
+          'Terminer la visite ?',
+          'Confirmez-vous que le soin a été réalisé ? La discussion sera ensuite clôturée.',
+          'Terminer',
+          AppColors.success,
+        ),
+      'cancelled' => (
+          'Annuler cette visite ?',
+          'Êtes-vous sûr de vouloir annuler cette visite ? Cette action est irréversible.',
+          'Annuler la visite',
+          AppColors.errorDark,
+        ),
+      _ => ('Mettre à jour ?', '', 'Confirmer', AppColors.primaryDark),
+    };
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Retour'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: confirmColor,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _updatingVisitStatus = true);
+    try {
+      await ref
+          .read(proVisitRepositoryProvider)
+          .updateVisitStatus(visitId, newStatus);
+      ref.invalidate(proCareRequestDetailProvider(widget.careRequestId));
+      ref.invalidate(proVisitsProvider);
+      ref.invalidate(proDashboardProvider);
+      ref.invalidate(proCareRequestsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Statut de la visite mis à jour.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } on AppException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingVisitStatus = false);
+    }
   }
 
   Future<void> _acceptBaseRequest(ProCareRequest request) async {
@@ -268,8 +360,10 @@ class _ProCareRequestDetailScreenState
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryLight,
+                              foregroundColor: AppColors.primaryDark,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -307,8 +401,10 @@ class _ProCareRequestDetailScreenState
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryLight,
+                              foregroundColor: AppColors.primaryDark,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -591,9 +687,9 @@ class _ProCareRequestDetailScreenState
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F9FB),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Text(
@@ -604,6 +700,40 @@ class _ProCareRequestDetailScreenState
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.pop(),
         ),
+        actions: [
+          if (detailAsync.value?.isAssignedToMe == true &&
+              detailAsync.value?.visitId != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Discussion',
+                onPressed: () => _openChat(detailAsync.value!),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: AppColors.primaryDark,
+                    ),
+                    if (detailAsync.value!.hasUnreadMessages)
+                      Positioned(
+                        top: -3,
+                        right: -4,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: AppColors.coral,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: detailAsync.when(
@@ -800,7 +930,62 @@ class _ProCareRequestDetailScreenState
                 ),
 
                 // Sticky Bottom Actions (only if still available / unassigned)
-                if (req.isAvailable)
+                if (req.isAvailable && latestOffer?.isPending == true)
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x140F172A),
+                          blurRadius: 18,
+                          offset: Offset(0, -6),
+                        ),
+                      ],
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: AppRadius.md,
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 18,
+                            color: AppColors.primaryDark,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Offre déjà envoyée · En attente du patient',
+                              style: AppTextStyles.labelMedium.copyWith(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (req.isAvailable)
                   Container(
                     padding: EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -824,16 +1009,14 @@ class _ProCareRequestDetailScreenState
                     child: Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: FilledButton.tonalIcon(
                             onPressed: (_accepting || _sendingOffer)
                                 ? null
                                 : () => _openMakeOfferSheet(req),
-                            style: OutlinedButton.styleFrom(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryLight,
+                              foregroundColor: AppColors.primaryDark,
                               padding: const EdgeInsets.symmetric(vertical: 15),
-                              side: const BorderSide(
-                                color: AppColors.primary,
-                                width: 1.6,
-                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: AppRadius.md,
                               ),
@@ -865,6 +1048,152 @@ class _ProCareRequestDetailScreenState
                                 : () => _acceptBaseRequest(req),
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+
+                // Sticky Bottom Actions for assigned visit (Chat + Visit status actions)
+                if (req.isAssignedToMe && req.visitId != null)
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x140F172A),
+                          blurRadius: 18,
+                          offset: Offset(0, -6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            // Chat button with unread badge
+                            Expanded(
+                              child: FilledButton.tonal(
+                                onPressed: _updatingVisitStatus
+                                    ? null
+                                    : () => _openChat(req),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.primaryLight,
+                                  foregroundColor: AppColors.primaryDark,
+                                  minimumSize: const Size(0, 54),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: AppRadius.md,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 18,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        req.isVisitClosed
+                                            ? 'Discussion'
+                                            : 'Chat',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.buttonMedium
+                                            .copyWith(
+                                          color: AppColors.primaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                    if (req.hasUnreadMessages) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.coral,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          '${req.unreadMessagesCount}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (!req.isVisitClosed) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                flex: 2,
+                                child: AppButton(
+                                  label: req.effectiveVisitStatus ==
+                                          'in_progress'
+                                      ? 'Terminer la visite'
+                                      : 'Démarrer la visite',
+                                  icon: req.effectiveVisitStatus ==
+                                          'in_progress'
+                                      ? Icons.task_alt_rounded
+                                      : Icons.play_arrow_rounded,
+                                  isLoading: _updatingVisitStatus,
+                                  onPressed: () => _updateVisitStatus(
+                                    req,
+                                    req.effectiveVisitStatus == 'in_progress'
+                                        ? 'completed'
+                                        : 'in_progress',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (!req.isVisitClosed) ...[
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: _updatingVisitStatus
+                                ? null
+                                : () => _updateVisitStatus(req, 'cancelled'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.coralDark,
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(
+                              Icons.cancel_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Annuler la visite',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.coralDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1791,12 +2120,11 @@ class _ScheduleAndLocationCard extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: FilledButton.tonalIcon(
               onPressed: onOpenMaps,
-              style: OutlinedButton.styleFrom(
+              style: FilledButton.styleFrom(
                 foregroundColor: const Color(0xFF047857),
                 backgroundColor: const Color(0xFFECFDF5),
-                side: const BorderSide(color: Color(0xFFA7F3D0)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
