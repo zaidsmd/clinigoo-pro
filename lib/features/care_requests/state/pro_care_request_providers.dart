@@ -31,6 +31,6 @@ final proCareRequestsProvider = FutureProvider.autoDispose
 });
 
 final proCareRequestDetailProvider =
-    FutureProvider.autoDispose.family<ProCareRequest, int>((ref, id) {
+    FutureProvider.autoDispose.family<ProCareRequestDetailResult, int>((ref, id) {
   return ref.watch(proCareRequestRepositoryProvider).fetchDetail(id);
 });

@@ -12,6 +12,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../visits/state/pro_visit_providers.dart';
+import '../data/pro_care_request_repository.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
 
@@ -686,13 +687,103 @@ class _ProCareRequestDetailScreenState
     );
   }
 
+  Widget _buildStatusCard({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String title,
+    required String message,
+    String? helper,
+    required String primaryLabel,
+    required IconData primaryIcon,
+    required VoidCallback onPrimary,
+    String? secondaryLabel,
+    VoidCallback? onSecondary,
+  }) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.xl,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.lg,
+            boxShadow: AppShadows.card,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 34, color: iconColor),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.h3,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              if (helper != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  helper,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              AppButton(
+                label: primaryLabel,
+                icon: primaryIcon,
+                onPressed: onPrimary,
+              ),
+              if (secondaryLabel != null && onSecondary != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                TextButton(
+                  onPressed: onSecondary,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primaryDark,
+                  ),
+                  child: Text(secondaryLabel),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(proCareRequestDetailProvider(widget.careRequestId), (
       previous,
       next,
     ) {
-      if (next.hasError && !(previous?.hasError ?? false)) {
+      final nowUnavailable = next.valueOrNull is ProCareRequestUnavailable;
+      final wasUnavailable = previous?.valueOrNull is ProCareRequestUnavailable;
+      if ((nowUnavailable && !wasUnavailable) ||
+          (next.hasError && !(previous?.hasError ?? false))) {
         // Purge stale cached care request cards from lists/dashboard if the
         // request was cancelled or is no longer available.
         ref.invalidate(proCareRequestsProvider);
@@ -703,6 +794,10 @@ class _ProCareRequestDetailScreenState
     final detailAsync = ref.watch(
       proCareRequestDetailProvider(widget.careRequestId),
     );
+    final availableRequest = switch (detailAsync.valueOrNull) {
+      ProCareRequestAvailable(:final request) => request,
+      _ => null,
+    };
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -716,16 +811,23 @@ class _ProCareRequestDetailScreenState
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.dashboard);
+            }
+          },
         ),
         actions: [
-          if (detailAsync.value?.isAssignedToMe == true &&
-              detailAsync.value?.visitId != null)
+          if (availableRequest != null &&
+              availableRequest.isAssignedToMe &&
+              availableRequest.visitId != null)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(
                 tooltip: 'Discussion',
-                onPressed: () => _openChat(detailAsync.value!),
+                onPressed: () => _openChat(availableRequest),
                 icon: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -733,7 +835,7 @@ class _ProCareRequestDetailScreenState
                       Icons.chat_bubble_outline_rounded,
                       color: AppColors.primaryDark,
                     ),
-                    if (detailAsync.value!.hasUnreadMessages)
+                    if (availableRequest.hasUnreadMessages)
                       Positioned(
                         top: -3,
                         right: -4,
@@ -758,49 +860,56 @@ class _ProCareRequestDetailScreenState
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
-          error: (err, _) => RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              children: [
-                const SizedBox(height: 80),
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.errorLight,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.info_outline_rounded,
-                      size: 36,
-                      color: AppColors.errorDark,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Demande indisponible',
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.h3,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  err is AppException ? err.message : err.toString(),
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(label: 'Retour', onPressed: () => context.pop()),
-              ],
-            ),
+          error: (err, _) => _buildStatusCard(
+            icon: Icons.wifi_off_rounded,
+            iconBg: AppColors.primaryLight,
+            iconColor: AppColors.primaryDark,
+            title: 'Impossible de charger la demande',
+            message: err is AppException
+                ? err.message
+                : 'Vérifiez votre connexion internet et réessayez.',
+            primaryLabel: 'Réessayer',
+            primaryIcon: Icons.refresh_rounded,
+            onPrimary: _refresh,
+            secondaryLabel: 'Retour aux demandes',
+            onSecondary: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.dashboard);
+              }
+            },
           ),
-          data: (req) {
+          data: (result) {
+            if (result is ProCareRequestUnavailable) {
+              return _buildStatusCard(
+                icon: result.isCancelled
+                    ? Icons.event_busy_rounded
+                    : Icons.archive_outlined,
+                iconBg: result.isCancelled
+                    ? AppColors.errorLight
+                    : AppColors.primaryLight,
+                iconColor: result.isCancelled
+                    ? AppColors.coralDark
+                    : AppColors.primaryDark,
+                title: result.isCancelled
+                    ? 'Demande annulée'
+                    : 'Demande indisponible',
+                message: result.message,
+                helper: 'Votre liste des demandes a été actualisée.',
+                primaryLabel: 'Retour aux demandes',
+                primaryIcon: Icons.arrow_back_rounded,
+                onPrimary: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppRoutes.dashboard);
+                  }
+                },
+              );
+            }
+
+            final req = (result as ProCareRequestAvailable).request;
             final latestOffer = req.myLatestOffer;
             final hasDescription =
                 req.description != null && req.description!.trim().isNotEmpty;
@@ -825,14 +934,46 @@ class _ProCareRequestDetailScreenState
                       ),
                       children: [
                         // 1. Gradient Hero Card
-                        _HeroCareRequestCard(req: req),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 360),
+                          switchInCurve: Curves.easeOutCubic,
+                          child: KeyedSubtree(
+                            key: ValueKey('hero_${req.status}_${req.urgent}'),
+                            child: _HeroCareRequestCard(req: req),
+                          ),
+                        ),
                         const SizedBox(height: AppSpacing.md),
 
                         // 2. Offer status banner (Ping-pong feedback)
-                        if (latestOffer != null) ...[
-                          _OfferStatusCard(offer: latestOffer),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 320),
+                            switchInCurve: Curves.easeOutCubic,
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, -0.08),
+                                  end: Offset.zero,
+                                ).animate(anim),
+                                child: child,
+                              ),
+                            ),
+                            child: latestOffer != null
+                                ? Padding(
+                                    key: ValueKey(
+                                      'offer_${latestOffer.id}_${latestOffer.status}',
+                                    ),
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.md,
+                                    ),
+                                    child: _OfferStatusCard(offer: latestOffer),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
 
                         // 3. Bénéficiaire Card (Name, Age, Sexe, Relationship, Medical info)
                         _BeneficiaryCard(
