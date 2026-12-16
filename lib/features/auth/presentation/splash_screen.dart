@@ -19,11 +19,12 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
   bool _navigated = false;
+  bool _minDelayElapsed = false;
 
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    _startSplashTimer();
   }
 
   void _routeForAuthenticated(Authenticated authState) {
@@ -50,14 +51,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       return;
     }
 
+    final activeVisitId = authState.user.activeInProgressVisitId;
+    if (activeVisitId != null) {
+      context.go(AppRoutes.visitDetailOf(activeVisitId));
+      return;
+    }
+
     context.go(AppRoutes.dashboard);
   }
 
-  Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted || _navigated) return;
+  void _tryNavigate(AuthState authState) {
+    if (_navigated || !mounted || !_minDelayElapsed) return;
 
-    final authState = ref.read(authControllerProvider);
     if (authState is Authenticated) {
       _routeForAuthenticated(authState);
     } else if (authState is Unauthenticated || authState is AuthError) {
@@ -66,14 +71,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     }
   }
 
+  Future<void> _startSplashTimer() async {
+    await Future.delayed(const Duration(milliseconds: 1200));
+    if (!mounted || _navigated) return;
+    _minDelayElapsed = true;
+    _tryNavigate(ref.read(authControllerProvider));
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authControllerProvider, (_, next) {
-      if (next is Authenticated) {
-        _routeForAuthenticated(next);
-      } else if (next is Unauthenticated && !_navigated) {
-        // Wait for minimum splash delay via _checkAuth
-      }
+      _tryNavigate(next);
     });
 
     return Scaffold(

@@ -15,7 +15,9 @@ final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(
     tokenStorage,
     onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).forceUnauthenticated();
+      Future.microtask(() {
+        ref.read(authControllerProvider.notifier).forceUnauthenticated();
+      });
     },
   );
 });
