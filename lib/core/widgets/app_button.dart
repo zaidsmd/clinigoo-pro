@@ -54,13 +54,26 @@ class AppButton extends StatelessWidget {
               ),
               if (loadingLabel != null && loadingLabel!.isNotEmpty) ...[
                 const SizedBox(width: 10),
-                Text(
-                  loadingLabel!,
-                  style: AppTextStyles.buttonMedium.copyWith(
-                    color: _textColor,
-                    fontWeight: FontWeight.w700,
+                if (expand)
+                  Flexible(
+                    child: Text(
+                      loadingLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.buttonMedium.copyWith(
+                        color: _textColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    loadingLabel!,
+                    style: AppTextStyles.buttonMedium.copyWith(
+                      color: _textColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
               ],
             ],
           )
@@ -72,83 +85,98 @@ class AppButton extends StatelessWidget {
                 Icon(icon, size: 20, color: _textColor),
                 const SizedBox(width: 10),
               ],
-              Text(
-                label,
-                style: AppTextStyles.buttonMedium.copyWith(
-                  color: _textColor,
-                  fontWeight: FontWeight.w700,
+              if (expand)
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.buttonMedium.copyWith(
+                      color: _textColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  label,
+                  style: AppTextStyles.buttonMedium.copyWith(
+                    color: _textColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
             ],
           );
 
     final buttonWidget = switch (variant) {
       AppButtonVariant.primary => Opacity(
-          opacity: _enabled ? 1.0 : 0.6,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark,
-              borderRadius: AppRadius.md,
-              boxShadow: _enabled
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primaryDark.withValues(alpha: 0.24),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ]
-                  : const [],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: AppRadius.md,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _enabled ? onPressed : null,
-                splashColor: Colors.white.withValues(alpha: 0.18),
-                highlightColor: Colors.white.withValues(alpha: 0.08),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: Center(child: content),
-                ),
+        opacity: _enabled ? 1.0 : 0.6,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.primaryDark,
+            borderRadius: AppRadius.md,
+            boxShadow: _enabled
+                ? [
+                    BoxShadow(
+                      color: AppColors.primaryDark.withValues(alpha: 0.24),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: AppRadius.md,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _enabled ? onPressed : null,
+              splashColor: Colors.white.withValues(alpha: 0.18),
+              highlightColor: Colors.white.withValues(alpha: 0.08),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Center(child: content),
               ),
             ),
           ),
         ),
+      ),
       AppButtonVariant.secondary => ElevatedButton(
-          onPressed: _enabled ? onPressed : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryLight,
-            disabledBackgroundColor: AppColors.primaryLight.withValues(alpha: 0.5),
-            foregroundColor: AppColors.primaryDark,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        onPressed: _enabled ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryLight,
+          disabledBackgroundColor: AppColors.primaryLight.withValues(
+            alpha: 0.5,
           ),
-          child: content,
+          foregroundColor: AppColors.primaryDark,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         ),
+        child: content,
+      ),
       AppButtonVariant.outlined => ElevatedButton(
-          onPressed: _enabled ? onPressed : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryLight,
-            disabledBackgroundColor: AppColors.primaryLight.withValues(alpha: 0.5),
-            foregroundColor: AppColors.primaryDark,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        onPressed: _enabled ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryLight,
+          disabledBackgroundColor: AppColors.primaryLight.withValues(
+            alpha: 0.5,
           ),
-          child: content,
+          foregroundColor: AppColors.primaryDark,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         ),
+        child: content,
+      ),
       AppButtonVariant.text => TextButton(
-          onPressed: _enabled ? onPressed : null,
-          style: TextButton.styleFrom(
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          ),
-          child: content,
+        onPressed: _enabled ? onPressed : null,
+        style: TextButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         ),
+        child: content,
+      ),
     };
 
     return SizedBox(
