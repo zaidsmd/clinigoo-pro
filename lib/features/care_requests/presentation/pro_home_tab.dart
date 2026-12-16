@@ -11,6 +11,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/models/auth_user.dart';
 import '../../../core/utils/avatar_url.dart';
+import '../../../core/widgets/clinigoo_ui_components.dart';
+import '../../notifications/state/pro_notification_providers.dart';
 import '../domain/pro_care_request.dart';
 import '../state/pro_care_request_providers.dart';
 
@@ -118,6 +120,7 @@ class ProHomeTab extends ConsumerWidget {
       color: AppColors.primaryDark,
       onRefresh: () async {
         ref.invalidate(proDashboardProvider);
+        ref.invalidate(proNotificationsProvider);
         await ref
             .read(proDashboardProvider.future)
             .then((_) {}, onError: (_) {});
@@ -271,6 +274,62 @@ class ProHomeTab extends ConsumerWidget {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final unread = ref
+                              .watch(proNotificationsProvider)
+                              .valueOrNull
+                              ?.unreadCount ??
+                          0;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ClinigooIconButton(
+                            icon: Icons.notifications_none_rounded,
+                            onPressed: () async {
+                              await context.push(AppRoutes.notifications);
+                              ref.invalidate(proNotificationsProvider);
+                            },
+                            tooltip: 'Notifications',
+                          ),
+                          if (unread > 0)
+                            Positioned(
+                              top: -3,
+                              right: -3,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.coral,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    unread > 99 ? '99+' : '$unread',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(width: 8),
                   Container(

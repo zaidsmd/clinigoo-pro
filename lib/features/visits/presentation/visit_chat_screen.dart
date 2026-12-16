@@ -8,6 +8,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../notifications/state/pro_notification_providers.dart';
 import '../domain/visit_message.dart';
 import '../state/pro_visit_providers.dart';
 
@@ -70,6 +71,8 @@ class _VisitChatScreenState extends ConsumerState<VisitChatScreen> {
         _loading = false;
         _error = null;
       });
+      // Opening the chat marks its notifications as read on the server.
+      if (initial) ref.invalidate(proNotificationsProvider);
       if (initial || data.messages.length > hadCount) {
         _scrollToBottom();
       }
@@ -144,6 +147,12 @@ class _VisitChatScreenState extends ConsumerState<VisitChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(proVisitChatRefreshSignalProvider(widget.visitId), (_, _) {
+      if (mounted && !_sending) {
+        _loadMessages(silent: true);
+      }
+    });
+
     final chat = _chat;
 
     return Scaffold(

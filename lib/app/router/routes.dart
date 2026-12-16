@@ -14,4 +14,5 @@ abstract final class AppRoutes {
   static String visitDetailOf(int id) => '/visits/$id';
   static const String visitChat = '/visits/:id/chat';
   static String visitChatOf(int id) => '/visits/$id/chat';
+  static const String notifications = '/notifications';
 }

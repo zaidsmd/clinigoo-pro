@@ -33,4 +33,7 @@ abstract final class ApiConstants {
   static const String professionalVisits = '/api/professional/visits';
   static String visitMessages(int visitId) => '/api/visits/$visitId/messages';
   static String visitReview(int visitId) => '/api/visits/$visitId/review';
+  static const String notifications = '/api/notifications';
+  static const String realtimeConfig = '/api/realtime/config';
+  static const String broadcastingAuth = '/api/broadcasting/auth';
 }

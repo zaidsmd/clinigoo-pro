@@ -8,6 +8,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/care_requests/presentation/pro_care_request_detail_screen.dart';
 import '../../features/dashboard/presentation/professional_dashboard_screen.dart';
+import '../../features/notifications/presentation/pro_notifications_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/registration/presentation/email_verification_screen.dart';
 import '../../features/registration/presentation/professional_registration_screen.dart';
@@ -150,6 +151,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
           return VisitChatScreen(visitId: id);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => const ProNotificationsScreen(),
       ),
     ],
   );
