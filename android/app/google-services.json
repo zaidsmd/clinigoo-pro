@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "472138032748",
+    "project_id": "clinigoo",
+    "storage_bucket": "clinigoo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:472138032748:android:f0f74e3384e2f20f3f5a49",
+        "android_client_info": {
+          "package_name": "com.clinigoo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhlEECHnHIefPMsVueVi-ygSi6d4-PXHU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:472138032748:android:3432102549197bf23f5a49",
+        "android_client_info": {
+          "package_name": "com.clinigoo.clinigoo_pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhlEECHnHIefPMsVueVi-ygSi6d4-PXHU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
