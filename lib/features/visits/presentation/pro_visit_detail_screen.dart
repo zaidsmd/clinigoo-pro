@@ -793,39 +793,51 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
                 AppSpacing.xl,
               ),
               children: [
-                if (visit.isInProgress) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: AppRadius.md,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.lock_clock_rounded,
-                          size: 20,
-                          color: AppColors.primaryDark,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Visite en cours — terminez cette visite pour accéder au reste de l’application.',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                              height: 1.35,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: visit.isInProgress
+                        ? Padding(
+                            key: const ValueKey('in_progress_lock_banner'),
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.md,
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: AppRadius.md,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.lock_clock_rounded,
+                                    size: 20,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Visite en cours — terminez cette visite pour accéder au reste de l’application.',
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: AppColors.primaryDark,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
+                ),
                 // 1 ── Hero
                 _EntranceItem(
                   index: 0,
@@ -1431,7 +1443,25 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
         ),
 
         // ── Sticky bottom bar ──────────────────────────────────────────
-        _buildBottomBar(visit),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 340),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.12),
+                end: Offset.zero,
+              ).animate(anim),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey('bottom_bar_${visit.status}'),
+            child: _buildBottomBar(visit),
+          ),
+        ),
       ],
     );
   }
@@ -1445,7 +1475,9 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
     required String? timeLabel,
     required String? durationLabel,
   }) {
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 480),
+      curve: Curves.easeInOutCubic,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: gradientColors,
@@ -1497,29 +1529,42 @@ class _ProVisitDetailScreenState extends ConsumerState<ProVisitDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 320),
+                        switchInCurve: Curves.easeOutBack,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.85, end: 1.0)
+                                .animate(anim),
+                            child: child,
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(statusIcon, size: 14, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Text(
-                              statusLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                        child: Container(
+                          key: ValueKey('status_pill_${visit.status}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 14, color: Colors.white),
+                              const SizedBox(width: 5),
+                              Text(
+                                statusLabel,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -2015,20 +2060,30 @@ class _StatusTimeline extends StatelessWidget {
                         height: 2.5,
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
-                          color: i <= currentIndex
-                              ? Colors.white.withValues(alpha: 0.9)
-                              : Colors.white.withValues(alpha: 0.30),
+                          color: Colors.white.withValues(alpha: 0.30),
                           borderRadius: BorderRadius.circular(999),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: AnimatedFractionallySizedBox(
+                            duration: const Duration(milliseconds: 460),
+                            curve: Curves.easeOutCubic,
+                            widthFactor: i <= currentIndex ? 1.0 : 0.0,
+                            child: Container(
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  Container(
-                    width: 27,
-                    height: 27,
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 360),
+                    curve: Curves.easeOutCubic,
+                    width: i == currentIndex ? 29 : 27,
+                    height: i == currentIndex ? 29 : 27,
                     decoration: BoxDecoration(
-                      color: i < currentIndex
-                          ? Colors.white
-                          : i == currentIndex
+                      color: i <= currentIndex
                           ? Colors.white
                           : Colors.white.withValues(alpha: 0.22),
                       shape: BoxShape.circle,
@@ -2039,12 +2094,20 @@ class _StatusTimeline extends StatelessWidget {
                             )
                           : null,
                     ),
-                    child: Icon(
-                      i <= currentIndex ? Icons.check_rounded : stepIcons[i],
-                      size: 14,
-                      color: i <= currentIndex
-                          ? AppColors.primaryDark
-                          : Colors.white,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: child,
+                      ),
+                      child: Icon(
+                        i <= currentIndex ? Icons.check_rounded : stepIcons[i],
+                        key: ValueKey('step_${i}_${i <= currentIndex}'),
+                        size: 14,
+                        color: i <= currentIndex
+                            ? AppColors.primaryDark
+                            : Colors.white,
+                      ),
                     ),
                   ),
                 ],
