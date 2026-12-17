@@ -11,6 +11,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
+import '../../../core/push/push_notification_client.dart';
+import '../../../core/push/push_providers.dart';
 import '../../../core/realtime/reverb_notification_client.dart';
 import '../../care_requests/state/pro_care_request_providers.dart';
 import '../../visits/state/pro_visit_providers.dart';
@@ -34,10 +36,21 @@ class _ProRealtimeNotificationOverlayState
     extends ConsumerState<ProRealtimeNotificationOverlay>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   ReverbNotificationClient? _client;
+  late final PushNotificationClient _push;
+  late final RouterDelegate<Object> _routerDelegate;
+
+  /// Tapped push notification waiting for the session and the first screen.
+  Map<String, dynamic>? _pendingPush;
+
+  /// User last handed to [_push], to only react to changes.
+  String? _pushSession;
   int? _connectedUserId;
   ProNotification? _activeBanner;
   bool _wasInBackground = false;
   late final AnimationController _countdownController;
+
+  /// The professional app is only available in French.
+  static const String _languageCode = 'fr';
 
   static const Duration _careRequestDuration = Duration(seconds: 12);
   static const Duration _defaultDuration = Duration(seconds: 6);
@@ -46,6 +59,16 @@ class _ProRealtimeNotificationOverlayState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _routerDelegate = ref.read(appRouterProvider).routerDelegate
+      ..addListener(_openPendingPush);
+    _push = ref.read(pushNotificationClientProvider)
+      ..listen(
+        onOpened: (data) {
+          _pendingPush = data;
+          _openPendingPush();
+        },
+        onForegroundMessage: _refreshAll,
+      );
     _countdownController = AnimationController(vsync: this)
       ..addStatusListener((status) {
         if (status == AnimationStatus.dismissed && mounted) {
@@ -57,6 +80,7 @@ class _ProRealtimeNotificationOverlayState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _routerDelegate.removeListener(_openPendingPush);
     _countdownController.dispose();
     _client?.dispose();
     super.dispose();
@@ -77,12 +101,66 @@ class _ProRealtimeNotificationOverlayState
   /// Live events are not replayed, so refetch whatever may have been missed.
   void _refreshAll() {
     if (!mounted) return;
+    _registerForPush();
     ref.invalidate(proNotificationsProvider);
     ref.invalidate(proDashboardProvider);
     ref.invalidate(proCareRequestsProvider);
     ref.invalidate(proVisitsProvider);
     ref.invalidate(proCareRequestDetailProvider);
     ref.invalidate(proVisitDetailProvider);
+  }
+
+  void _syncPush(AuthState authState) {
+    final userId = _connectedUserId;
+    if (userId != null) {
+      if (_pushSession == '$userId') return;
+      _pushSession = '$userId';
+      _registerForPush();
+      _openPendingPush();
+    } else if (authState is Unauthenticated && _pushSession != '') {
+      _pushSession = '';
+      _push.forget();
+    }
+  }
+
+  void _registerForPush() {
+    if (_connectedUserId != null) {
+      _push.register(_languageCode);
+    }
+  }
+
+  /// Opens the tapped push notification once its recipient is signed in and
+  /// the app has left the splash and login screens.
+  void _openPendingPush() {
+    // The router may be in the middle of a navigation.
+    Future.microtask(() {
+      final data = _pendingPush;
+      final userId = _connectedUserId;
+      if (!mounted || data == null || userId == null) return;
+
+      final config = ref.read(appRouterProvider).routerDelegate.currentConfiguration;
+      final path = config.uri.path;
+      if (config.isEmpty ||
+          path == AppRoutes.splash ||
+          path == AppRoutes.login) {
+        return;
+      }
+
+      _pendingPush = null;
+      if (data['user_id']?.toString() != '$userId') return;
+
+      final notification = ProNotification.fromJson({
+        'id': data['notification_id'],
+        'type': data['type'],
+        'data': data,
+      });
+      _markReadQuietly(notification.id);
+      final visitId = notification.visitId;
+      if (visitId != null) {
+        ref.read(proVisitChatRefreshSignalProvider(visitId).notifier).state++;
+      }
+      _openTarget(notification);
+    });
   }
 
   void _syncConnection(AuthState authState) {
@@ -134,23 +212,16 @@ class _ProRealtimeNotificationOverlayState
     // 3. Smart screen-aware handling: if the pro is already viewing the affected
     // screen, update it in place without popping up a redundant banner.
     final router = ref.read(appRouterProvider);
-    final config = router.routerDelegate.currentConfiguration;
-    final topPath = config.isNotEmpty
-        ? config.last.matchedLocation
-        : config.uri.path;
-    final uriPath = config.uri.path;
-    bool isAt(String target) => topPath == target || uriPath == target;
-
-    if (isAt(AppRoutes.notifications)) {
+    if (_isAt(AppRoutes.notifications)) {
       return;
     }
 
     final viewingThisChat =
-        visitId != null && isAt(AppRoutes.visitChatOf(visitId));
+        visitId != null && _isAt(AppRoutes.visitChatOf(visitId));
     final viewingThisVisit =
-        visitId != null && isAt(AppRoutes.visitDetailOf(visitId));
+        visitId != null && _isAt(AppRoutes.visitDetailOf(visitId));
     final viewingThisCareRequest = careRequestId != null &&
-        isAt(AppRoutes.careRequestDetailOf(careRequestId));
+        _isAt(AppRoutes.careRequestDetailOf(careRequestId));
 
     if (notification.type == 'message' && viewingThisChat) {
       _markReadQuietly(notification.id);
@@ -184,6 +255,13 @@ class _ProRealtimeNotificationOverlayState
       ..reverse();
   }
 
+  bool _isAt(String target) {
+    final config = ref.read(appRouterProvider).routerDelegate.currentConfiguration;
+    final topPath =
+        config.isNotEmpty ? config.last.matchedLocation : config.uri.path;
+    return topPath == target || config.uri.path == target;
+  }
+
   Future<void> _markReadQuietly(int notificationId) async {
     try {
       await ref
@@ -209,25 +287,33 @@ class _ProRealtimeNotificationOverlayState
       ref.invalidate(proNotificationsProvider);
     } catch (_) {}
 
-    final router = ref.read(appRouterProvider);
+    if (mounted) _openTarget(notification);
+  }
+
+  /// Opens the screen a notification is about.
+  void _openTarget(ProNotification notification) {
     final visitId = notification.visitId;
     final careRequestId = notification.careRequestId;
 
     if (notification.type == 'message' && visitId != null) {
-      router.push(AppRoutes.visitChatOf(visitId));
+      _pushOnce(AppRoutes.visitChatOf(visitId));
       return;
     }
     if (visitId != null &&
         (notification.type == 'offer_accepted' ||
             notification.type.startsWith('visit_'))) {
-      router.push(AppRoutes.visitDetailOf(visitId));
+      _pushOnce(AppRoutes.visitDetailOf(visitId));
       return;
     }
     if (careRequestId != null && notification.opensCareRequest) {
-      router.push(AppRoutes.careRequestDetailOf(careRequestId));
+      _pushOnce(AppRoutes.careRequestDetailOf(careRequestId));
       return;
     }
-    router.push(AppRoutes.notifications);
+    _pushOnce(AppRoutes.notifications);
+  }
+
+  void _pushOnce(String location) {
+    if (!_isAt(location)) ref.read(appRouterProvider).push(location);
   }
 
   (IconData, Color) _styleForType(String type) {
@@ -251,7 +337,9 @@ class _ProRealtimeNotificationOverlayState
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncConnection(authState);
+      if (!mounted) return;
+      _syncConnection(authState);
+      _syncPush(authState);
     });
 
     final banner = _activeBanner;

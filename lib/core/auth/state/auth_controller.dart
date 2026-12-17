@@ -32,11 +32,15 @@ class AuthError extends AuthState {
 }
 
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._repository) : super(const AuthInitial()) {
+  AuthController(this._repository, {this.beforeLogout})
+      : super(const AuthInitial()) {
     checkAuthStatus();
   }
 
   final AuthRepository _repository;
+
+  /// Runs while the session is still valid.
+  final Future<void> Function()? beforeLogout;
 
   Future<void> checkAuthStatus() async {
     try {
@@ -115,6 +119,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    await beforeLogout?.call();
     await _repository.logout();
     state = const Unauthenticated();
   }

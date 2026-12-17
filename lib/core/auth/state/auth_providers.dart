@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../push/push_providers.dart';
 import '../repositories/api_auth_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../storage/token_storage.dart';
@@ -34,5 +35,8 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final authControllerProvider =
     StateNotifierProvider<AuthController, AuthState>((ref) {
   final repository = ref.watch(authRepositoryProvider);
-  return AuthController(repository);
+  return AuthController(
+    repository,
+    beforeLogout: () => ref.read(pushNotificationClientProvider).unregister(),
+  );
 });
