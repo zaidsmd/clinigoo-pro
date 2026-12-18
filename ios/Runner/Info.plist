@@ -30,6 +30,8 @@
 	<string>Clinigoo Pro utilise votre appareil photo pour mettre à jour votre photo de profil.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Clinigoo Pro accède à vos photos pour mettre à jour votre photo de profil.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Clinigoo Pro utilise votre position pour vous proposer les demandes de soins à proximité.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

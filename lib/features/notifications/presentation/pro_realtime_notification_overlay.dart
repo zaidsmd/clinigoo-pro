@@ -11,6 +11,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/auth/state/auth_controller.dart';
 import '../../../core/auth/state/auth_providers.dart';
+import '../../../core/location/location_providers.dart';
 import '../../../core/push/push_notification_client.dart';
 import '../../../core/push/push_providers.dart';
 import '../../../core/realtime/reverb_notification_client.dart';
@@ -102,6 +103,7 @@ class _ProRealtimeNotificationOverlayState
   void _refreshAll() {
     if (!mounted) return;
     _registerForPush();
+    _syncLocation();
     ref.invalidate(proNotificationsProvider);
     ref.invalidate(proDashboardProvider);
     ref.invalidate(proCareRequestsProvider);
@@ -116,6 +118,7 @@ class _ProRealtimeNotificationOverlayState
       if (_pushSession == '$userId') return;
       _pushSession = '$userId';
       _registerForPush();
+      _syncLocation();
       _openPendingPush();
     } else if (authState is Unauthenticated && _pushSession != '') {
       _pushSession = '';
@@ -126,6 +129,14 @@ class _ProRealtimeNotificationOverlayState
   void _registerForPush() {
     if (_connectedUserId != null) {
       _push.register(_languageCode);
+    }
+  }
+
+  /// Reports the professional's last device location, quietly in the
+  /// background. Throttled and failure-silent inside [ProLocationSync].
+  void _syncLocation() {
+    if (_connectedUserId != null) {
+      unawaited(ref.read(proLocationSyncProvider).syncOnAppOpen());
     }
   }
 

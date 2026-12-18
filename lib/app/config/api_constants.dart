@@ -20,6 +20,7 @@ abstract final class ApiConstants {
   static const String services = '/api/services';
   static const String professionalDossier = '/api/professional/dossier';
   static const String professionalProfile = '/api/professional/profile';
+  static const String professionalLocation = '/api/professional/location';
   static const String verifyEmail = '/api/professional/verify-email';
   static const String resendVerification =
       '/api/professional/resend-verification';
